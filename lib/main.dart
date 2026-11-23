@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -22,8 +20,6 @@ Future<void> main() async {
       publishableKey: SupabaseConfig.publishableKey,
     );
     debugPrint('[Supabase] Initialized ${SupabaseConfig.url}');
-    // Replay anything that failed while the device was offline last session.
-    unawaited(DatabaseService.instance.flushPendingWrites());
   } catch (error) {
     // There is no offline substitute for sign-in: surface the failure instead
     // of pretending the app is usable.

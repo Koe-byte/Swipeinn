@@ -25,11 +25,15 @@ class FakeAuthRepository implements AuthRepository {
   /// When set, [fetchProfile] throws so the failure state can be exercised.
   Object? fetchProfileError;
 
+  /// Set to false to simulate a session whose auth user was deleted.
+  bool sessionValid = true;
+
   int profileSaves = 0;
   int verificationEmailsSent = 0;
   int passwordResetsSent = 0;
   int avatarsUploaded = 0;
   int avatarsRemoved = 0;
+  int signOutCalls = 0;
 
   /// Verification address recorded by the last [sendEmailVerification].
   String? lastVerificationEmail;
@@ -116,9 +120,13 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
+    signOutCalls++;
     _current = null;
     emit(null);
   }
+
+  @override
+  Future<bool> isSessionValid() async => _current != null && sessionValid;
 
   @override
   Future<UserModel?> fetchProfile(String uid) async {

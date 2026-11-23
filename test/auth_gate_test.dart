@@ -101,6 +101,59 @@ void main() {
           isTrue);
     });
 
+    test('a verified account with no profile row starts onboarding', () async {
+      final fake = FakeAuthRepository(
+        initialIdentity: const AuthIdentity(
+          uid: 'uid-new',
+          email: 'new@example.com',
+          displayName: 'New Person',
+          isEmailVerified: true,
+        ),
+      );
+      final container = _containerFor(fake);
+      await pumpEventQueue();
+
+      expect(
+          container.read(authStateProvider).status, AuthStatus.needsOnboarding);
+      expect(fake.profileSaves, 1);
+    });
+
+    test('a deleted auth user is signed out instead of resurrected', () async {
+      final fake = FakeAuthRepository(
+        initialIdentity: const AuthIdentity(
+          uid: 'uid-deleted',
+          email: 'gone@example.com',
+          displayName: 'Gone',
+          isEmailVerified: true,
+        ),
+      )..sessionValid = false;
+
+      final container = _containerFor(fake);
+      await pumpEventQueue();
+
+      final state = container.read(authStateProvider);
+      expect(state.status, AuthStatus.signedOut);
+      expect(state.user, isNull);
+      expect(fake.signOutCalls, 1);
+      expect(fake.profileSaves, 0);
+    });
+
+    test('a complete cached profile cannot unlock a deleted account', () async {
+      final fake = FakeAuthRepository(
+        initialIdentity: const AuthIdentity(
+          uid: 'uid-1',
+          email: 'renter@example.com',
+          displayName: 'Renter',
+          isEmailVerified: true,
+        ),
+        initialProfile: _completeProfile,
+      )..sessionValid = false;
+      final container = _containerFor(fake);
+      await pumpEventQueue();
+      expect(container.read(authStateProvider).status, AuthStatus.signedOut);
+      expect(fake.signOutCalls, 1);
+    });
+
     test('completing onboarding persists preferences and unlocks the app',
         () async {
       final fake = FakeAuthRepository(

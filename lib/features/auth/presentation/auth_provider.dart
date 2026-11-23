@@ -98,24 +98,52 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final epoch = ++_identityEpoch;
 
     if (identity == null) {
+      final uid = state.user?.uid ?? _repo.currentIdentity?.uid;
       state = const AuthState(status: AuthStatus.signedOut);
-      unawaited(DatabaseService.instance.clearPrivateState());
-      return;
-    }
-
-    if (!identity.isEmailVerified) {
-      state = AuthState(
-        status: AuthStatus.unverified,
-        email: identity.email,
-        isEmailVerified: false,
-        isSubmitting: false,
+      unawaited(
+        uid == null
+            ? DatabaseService.instance.clearPrivateState()
+            : DatabaseService.instance.clearAccountState(uid),
       );
       return;
     }
 
     try {
+      // Even a complete cached profile may belong to a deleted auth user if
+      // the profile read fell back to disk. Validate before trusting it.
+      final restoringSession = isRestoring && _repo.currentIdentity != null;
+      if (restoringSession) {
+        final valid = await _repo.isSessionValid();
+        if (epoch != _identityEpoch) return;
+        if (!valid) {
+          await _discardDeadSession();
+          return;
+        }
+      }
+      if (!identity.isEmailVerified) {
+        state = AuthState(
+          status: AuthStatus.unverified,
+          email: identity.email,
+          isEmailVerified: false,
+          isSubmitting: false,
+        );
+        return;
+      }
       var profile = await _repo.fetchProfile(identity.uid);
       final isNewProfile = profile == null;
+
+      // A restored session can outlive the account it points at (for example
+      // after the Supabase project was reset). Check the auth user before
+      // recreating a profile, otherwise the app would show a ghost account
+      // whose writes can never satisfy the foreign key.
+      if (isNewProfile && !restoringSession) {
+        final sessionAlive = await _repo.isSessionValid();
+        if (epoch != _identityEpoch) return;
+        if (!sessionAlive) {
+          await _discardDeadSession();
+          return;
+        }
+      }
 
       // A verified account with no document (interrupted sign-up, or a user
       // created directly in the console) gets one so they can finish
@@ -143,6 +171,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       // rewrites a profile that is already correct.
       if (isNewProfile) {
         await _repo.saveProfile(profile);
+        if (epoch != _identityEpoch) return;
       }
 
       state = AuthState(
@@ -152,6 +181,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         isEmailVerified: true,
         isSubmitting: false,
       );
+      if (restoringSession) {
+        unawaited(DatabaseService.instance.flushPendingWrites());
+      }
     } catch (error) {
       if (epoch != _identityEpoch) return;
       debugPrint('[Auth] Profile load failed: $error');
@@ -432,13 +464,39 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> signOut() async {
+    final uid = state.user?.uid ?? _repo.currentIdentity?.uid;
     try {
       await _repo.signOut();
     } catch (error) {
       debugPrint('[Auth] Sign-out notice: $error');
     }
-    await DatabaseService.instance.clearPrivateState();
+    if (uid == null) {
+      await DatabaseService.instance.clearPrivateState();
+    } else {
+      await DatabaseService.instance.clearAccountState(uid);
+    }
     state = const AuthState(status: AuthStatus.signedOut);
+  }
+
+  /// Drops a persisted session that no longer has an auth user behind it.
+  ///
+  /// This is the recovery path after a backend reset: without it the local
+  /// profile mirror would keep the app on the onboarding/ready screens while
+  /// every write failed its foreign key.
+  Future<void> _discardDeadSession() async {
+    debugPrint(
+      '[Auth] The saved session no longer maps to an account; clearing it.',
+    );
+    final clearing = DatabaseService.instance.clearAllLocalState();
+    try {
+      await _repo.signOut();
+    } catch (error) {
+      debugPrint('[Auth] Local sign-out after a dead session failed: $error');
+    }
+    await clearing;
+    if (mounted && _repo.currentIdentity == null) {
+      state = const AuthState(status: AuthStatus.signedOut);
+    }
   }
 
   /// Pushes an already-known identity through the gate. Used by tests and by
@@ -450,6 +508,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   @override
   void dispose() {
+    _identityEpoch++;
     _subscription?.cancel();
     super.dispose();
   }

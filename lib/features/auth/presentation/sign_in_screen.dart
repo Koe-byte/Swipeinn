@@ -9,10 +9,15 @@ class SignInScreen extends ConsumerStatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onCreateAccount;
 
+  /// Carries the address typed on the sign-up screen so "Sign in instead"
+  /// lands on a prefilled form after an "email already registered" error.
+  final String? initialEmail;
+
   const SignInScreen({
     Key? key,
     required this.onBack,
     required this.onCreateAccount,
+    this.initialEmail,
   }) : super(key: key);
 
   @override
@@ -23,6 +28,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialEmail = widget.initialEmail?.trim();
+    if (initialEmail != null && initialEmail.isNotEmpty) {
+      _emailController.text = initialEmail;
+    }
+  }
 
   @override
   void dispose() {

@@ -230,3 +230,35 @@ Then, with two verified accounts in two browsers:
 | Avatar upload rejected | Same as above, plus the file must use a MIME type allowed on the `avatars` bucket. |
 | Photo URL 400/404 | Bucket is not public, or the object was uploaded under a different uid. |
 | Reset link goes to the wrong place | Redirect URL missing in Authentication → URL Configuration. |
+| "User already registered" after wiping the database | The email still belongs to an account in **Authentication → Users**. Sign in to keep it, or delete just that test account to reuse the address. |
+
+## 10. Resetting the project for a fresh test run
+
+Clearing the **Table Editor** is not a reset. `public.users` and the other app
+tables cascade from `auth.users`, but the auth rows themselves live in the
+`auth` schema, which the Table Editor does not display. Wiping the public tables
+therefore leaves every account, session, and email address reserved — the same
+address still fails sign-up with "User already registered".
+
+For a **full test-project reset**, take a backup first. With Docker Desktop
+running, use PowerShell and the intended project ref:
+
+```powershell
+$project = 'bjvsuzpqnzpdacxreqrl'
+$backup = Join-Path "$env:LOCALAPPDATA\Swipeinn\backups" "$project-$(Get-Date -Format yyyyMMdd-HHmmss)"
+New-Item -ItemType Directory -Path $backup -ErrorAction Stop
+npx supabase db dump --remote=$project --role-only --file "$backup\roles.sql"
+npx supabase db dump --remote=$project --file "$backup\schema.sql"
+npx supabase db dump --remote=$project --data-only --use-copy --schema public,auth,storage --file "$backup\data.sql"
+```
+
+Check that each dump succeeded. SQL includes database records, not the photo
+files: download any uploads you need separately.
+
+1. In **Storage**, empty `avatars` and `listing-photos`, keeping the buckets.
+2. Run [`reset_project.sql`](../supabase/scripts/reset_project.sql) in the SQL
+   editor. This deletes **every account** and cascades to profiles, listings,
+   likes, passes, matches, and messages. Run the count query in that file to
+   verify the reset.
+3. Open the updated app while online and sign up again. It checks the saved
+   session with Auth and signs out if the old account no longer exists.

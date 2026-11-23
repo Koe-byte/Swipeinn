@@ -21,6 +21,10 @@ class AuthLandingScreen extends ConsumerStatefulWidget {
 class _AuthLandingScreenState extends ConsumerState<AuthLandingScreen> {
   _AuthView _view = _AuthView.landing;
 
+  /// Address typed on the sign-up screen, used to prefill sign-in after an
+  /// "email already registered" response.
+  String? _signInEmail;
+
   /// Clears stale sign-in errors before moving between auth screens.
   void _open(_AuthView view) {
     ref.read(authStateProvider.notifier).clearError();
@@ -32,13 +36,17 @@ class _AuthLandingScreenState extends ConsumerState<AuthLandingScreen> {
     switch (_view) {
       case _AuthView.signIn:
         return SignInScreen(
+          initialEmail: _signInEmail,
           onBack: () => _open(_AuthView.landing),
           onCreateAccount: () => _open(_AuthView.signUp),
         );
       case _AuthView.signUp:
         return SignUpScreen(
           onBack: () => _open(_AuthView.landing),
-          onSignIn: () => _open(_AuthView.signIn),
+          onSignIn: (email) {
+            _signInEmail = email;
+            _open(_AuthView.signIn);
+          },
         );
       case _AuthView.landing:
         return _buildLanding(context);

@@ -7,7 +7,7 @@ import 'auth_ui.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   final VoidCallback onBack;
-  final VoidCallback onSignIn;
+  final ValueChanged<String> onSignIn;
 
   const SignUpScreen({
     Key? key,
@@ -194,7 +194,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                         style: TextStyle(color: AppTheme.textSecondary),
                       ),
                       TextButton(
-                        onPressed: isLoading ? null : widget.onSignIn,
+                        onPressed: isLoading
+                            ? null
+                            : () =>
+                                widget.onSignIn(_emailController.text.trim()),
                         child: const Text('Sign in'),
                       ),
                     ],

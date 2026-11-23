@@ -94,7 +94,13 @@ class _PendingWrite {
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._internal();
 
-  DatabaseService._internal();
+  DatabaseService._internal() : _testClient = null;
+
+  @visibleForTesting
+  DatabaseService.withClientForTesting(this._testClient)
+      : _persistenceDisabledForTesting = true;
+
+  final SupabaseClient? _testClient;
 
   static const Map<String, _TableSpec> _tables = {
     'users': _TableSpec('users', ['uid']),
@@ -140,6 +146,7 @@ class DatabaseService {
       _colControllers = {};
 
   final List<_PendingWrite> _pendingWrites = [];
+  bool _flushing = false;
 
   // Collections mirrored to disk so profiles and onboarding state survive
   // logouts, browser reloads and rejected writes.
@@ -289,21 +296,76 @@ class DatabaseService {
     return value.toString();
   }
 
-  /// Prefers the locally cached document when it is newer than the cloud copy.
-  /// This prevents a stale profile from resetting onboarding state.
-  static Map<String, dynamic> _preferNewest(
-    Map<String, dynamic> cloud,
-    Map<String, dynamic>? local,
+  Map<String, dynamic>? _reconcileDocument(
+    String collection,
+    String docId,
+    Map<String, dynamic>? cloud,
   ) {
-    if (local == null) return cloud;
-    final cloudUpdatedAt = cloud['updatedAt'];
-    final localUpdatedAt = local['updatedAt'];
-    if (cloudUpdatedAt is num &&
-        localUpdatedAt is num &&
-        localUpdatedAt > cloudUpdatedAt) {
-      return local;
+    final store = _localCollections.putIfAbsent(collection, () => {});
+    if (_hasPendingWrite(collection, docId)) return store[docId];
+    if (cloud != null) {
+      store[docId] = cloud;
+    } else if (store.remove(docId) != null) {
+      _notifyDoc(collection, docId);
+      _notifyCollection(collection);
+    } else {
+      return null;
     }
+    unawaited(_persistCollection(collection));
     return cloud;
+  }
+
+  /// True when this device still has an unsynced write for a root document.
+  bool _hasPendingWrite(String collection, String docId) {
+    return _pendingWrites.any(
+      (write) =>
+          write.kind != _WriteKind.subdocument &&
+          write.collection == collection &&
+          write.docId == docId,
+    );
+  }
+
+  /// True when this device still has an unsynced write for one subdocument.
+  bool _hasPendingSubdocumentWrite(
+    String parentCollection,
+    String parentId,
+    String subcollection,
+    String docId,
+  ) {
+    return _pendingWrites.any(
+      (write) =>
+          write.kind == _WriteKind.subdocument &&
+          write.collection == parentCollection &&
+          write.parentId == parentId &&
+          write.subcollection == subcollection &&
+          write.docId == docId,
+    );
+  }
+
+  /// Use the same snapshot for REST, Realtime and offline reads. Retain only
+  /// the individual local rows that are still waiting to reach the server.
+  List<Map<String, dynamic>> _reconcileSubcollection(
+    String parentCollection,
+    String parentId,
+    String subcollection,
+    _SubcollectionSpec spec,
+    List<Map<String, dynamic>> rows,
+  ) {
+    final path = '$parentCollection/$parentId/$subcollection';
+    final resolved = {for (final row in rows) _subdocumentId(spec, row): row};
+    for (final write in _pendingWrites) {
+      if (write.kind == _WriteKind.subdocument &&
+          write.collection == parentCollection &&
+          write.parentId == parentId &&
+          write.subcollection == subcollection) {
+        final local = _localSubcollections[path]?[write.docId];
+        if (local != null) resolved[write.docId] = local;
+      }
+    }
+    _localSubcollections[path] = resolved;
+    _notifyCollection(path);
+    unawaited(_persistSubcollections());
+    return resolved.values.toList();
   }
 
   void resetForTesting() {
@@ -321,6 +383,7 @@ class DatabaseService {
   bool get isSupabaseAvailable => _client != null;
 
   SupabaseClient? get _client {
+    if (_testClient != null) return _testClient;
     try {
       return Supabase.instance.client;
     } catch (_) {
@@ -374,6 +437,9 @@ class DatabaseService {
   }
 
   static String _documentId(_TableSpec spec, Map<String, dynamic> row) {
+    if (spec.primaryKey.length > 1) {
+      return jsonEncode([for (final key in spec.primaryKey) row[key]]);
+    }
     return row[spec.primaryKey.first]?.toString() ?? '';
   }
 
@@ -505,24 +571,23 @@ class DatabaseService {
   /// Replays writes that failed while offline. Safe to call more than once.
   Future<void> flushPendingWrites() async {
     final client = _client;
-    if (client == null || _pendingWrites.isEmpty) return;
+    if (client == null || _pendingWrites.isEmpty || _flushing) return;
 
-    final queued = List<_PendingWrite>.from(_pendingWrites);
-    _pendingWrites.clear();
-    var failed = 0;
-    for (final write in queued) {
-      try {
-        await _executePending(client, write);
-      } catch (error) {
-        failed++;
-        _pendingWrites.add(write);
-        debugPrint('[DatabaseService] Pending write still failing: $error');
+    _flushing = true;
+    try {
+      for (final write in List.of(_pendingWrites)) {
+        // A sign-out can clear the queue while a request is in flight.
+        if (!_pendingWrites.contains(write)) continue;
+        try {
+          await _executePending(client, write);
+          _pendingWrites.remove(write);
+        } catch (error) {
+          debugPrint('[DatabaseService] Pending write still failing: $error');
+        }
       }
-    }
-    await _persistPendingWrites();
-    if (queued.length > failed) {
-      debugPrint('[DatabaseService] Replayed ${queued.length - failed} '
-          'pending write(s); $failed still queued.');
+      await _persistPendingWrites();
+    } finally {
+      _flushing = false;
     }
   }
 
@@ -642,7 +707,6 @@ class DatabaseService {
     required String collection,
     required String docId,
   }) async {
-    final local = _localCollections[collection]?[docId];
     final spec = _tables[collection];
     final client = _client;
     if (spec != null && client != null) {
@@ -653,20 +717,15 @@ class DatabaseService {
             .match(_documentFilter(spec, docId))
             .maybeSingle()
             .timeout(_readTimeout);
-        if (data != null) {
-          final resolved =
-              _preferNewest(Map<String, dynamic>.from(data), local);
-          _localCollections.putIfAbsent(collection, () => {})[docId] = resolved;
-          unawaited(_persistCollection(collection));
-          return resolved;
-        }
+        await _ensureLocalCacheLoaded();
+        return _reconcileDocument(collection, docId, data);
       } catch (e) {
         debugPrint(
             '[DatabaseService] Supabase read failed, checking local store: $e');
       }
     }
 
-    return local;
+    return _localCollections[collection]?[docId];
   }
 
   /// Reads only the durable local mirror, without touching the cloud.
@@ -721,6 +780,50 @@ class DatabaseService {
       await _cacheStore.remove(_pendingWritesKey);
     } catch (e) {
       debugPrint('[DatabaseService] Private cache clear skipped: $e');
+    }
+  }
+
+  /// Drops one account's cached profile together with its private rows.
+  ///
+  /// Public listings stay cached for offline browsing, but the profile must not:
+  /// after a database reset, restoring the old onboarding state from disk makes
+  /// a brand-new account look like it already finished setup.
+  Future<void> clearAccountState(String uid) async {
+    final users = _localCollections['users'];
+    if (users != null && users.remove(uid) != null) {
+      _notifyDoc('users', uid);
+      _notifyCollection('users');
+      unawaited(_persistCollection('users'));
+    }
+    await clearPrivateState();
+  }
+
+  /// Drops every cached collection, subcollection, and queued write.
+  ///
+  /// Called when the backend confirms that the signed-in auth user no longer
+  /// exists (for example after the Supabase project was reset). Keeping any of
+  /// the old rows would leave the app showing a ghost account.
+  Future<void> clearAllLocalState() async {
+    _localCollections.updateAll((_, __) => {});
+    _localSubcollections.clear();
+    _pendingWrites.clear();
+
+    for (final controller in _docControllers.values) {
+      if (!controller.isClosed) controller.add(null);
+    }
+    for (final path in _colControllers.keys.toList()) {
+      _notifyCollection(path);
+    }
+
+    if (_persistenceDisabledForTesting) return;
+    try {
+      for (final collection in _persistedCollections) {
+        await _cacheStore.remove('$_cacheKeyPrefix$collection');
+      }
+      await _cacheStore.remove(_subcollectionCacheKey);
+      await _cacheStore.remove(_pendingWritesKey);
+    } catch (e) {
+      debugPrint('[DatabaseService] Full cache clear skipped: $e');
     }
   }
 
@@ -813,15 +916,8 @@ class DatabaseService {
       await for (final batch in rows) {
         final row =
             batch.isEmpty ? null : Map<String, dynamic>.from(batch.first);
-        if (row != null) {
-          final resolved =
-              _preferNewest(row, _localCollections[collection]?[docId]);
-          _localCollections.putIfAbsent(collection, () => {})[docId] = resolved;
-          unawaited(_persistCollection(collection));
-          yield resolved;
-        } else {
-          yield null;
-        }
+        await _ensureLocalCacheLoaded();
+        yield _reconcileDocument(collection, docId, row);
       }
     } catch (e) {
       debugPrint(
@@ -844,6 +940,37 @@ class DatabaseService {
     return _docControllers[key]!.stream;
   }
 
+  /// Replaces the local mirror of one collection with the rows the cloud just
+  /// returned, preserving rows that still have an unsynced write.
+  List<Map<String, dynamic>> _reconcileCollection(
+    String collection,
+    _TableSpec spec,
+    List<Map<String, dynamic>> docs,
+  ) {
+    final store = _localCollections.putIfAbsent(collection, () => {});
+    final incomingIds = <String>{};
+    for (final doc in docs) {
+      final id = _documentId(spec, doc);
+      if (id.isEmpty) continue;
+      incomingIds.add(id);
+      if (!_hasPendingWrite(collection, id)) store[id] = doc;
+    }
+
+    final staleIds = store.keys
+        .where((id) =>
+            !incomingIds.contains(id) && !_hasPendingWrite(collection, id))
+        .toList();
+    for (final id in staleIds) {
+      store.remove(id);
+    }
+
+    if (staleIds.isNotEmpty) {
+      _notifyCollection(collection);
+    }
+    unawaited(_persistCollection(collection));
+    return store.values.toList();
+  }
+
   Stream<List<Map<String, dynamic>>> _supabaseCollectionStream(
     SupabaseClient client,
     String collection,
@@ -858,14 +985,8 @@ class DatabaseService {
       await for (final rows
           in client.from(spec.table).stream(primaryKey: spec.primaryKey)) {
         final docs = rows.map((row) => Map<String, dynamic>.from(row)).toList();
-        final store = _localCollections.putIfAbsent(collection, () => {});
-        for (final doc in docs) {
-          final id = _documentId(spec, doc);
-          if (id.isNotEmpty) store[id] = doc;
-        }
-        unawaited(_persistCollection(collection));
-
-        var filtered = docs
+        await _ensureLocalCacheLoaded();
+        var filtered = _reconcileCollection(collection, spec, docs)
             .where((doc) => _passesFilters(
                   doc,
                   whereField: whereField,
@@ -894,12 +1015,8 @@ class DatabaseService {
         final rows =
             await client.from(spec.table).select().timeout(_readTimeout);
         final docs = rows.map((row) => Map<String, dynamic>.from(row)).toList();
-        final store = _localCollections.putIfAbsent(collection, () => {});
-        for (final doc in docs) {
-          final id = _documentId(spec, doc);
-          if (id.isNotEmpty) store[id] = doc;
-        }
-        unawaited(_persistCollection(collection));
+        await _ensureLocalCacheLoaded();
+        _reconcileCollection(collection, spec, docs);
         debugPrint(
           '[DatabaseService] Recovered $collection snapshot via REST '
           '(${docs.length} rows).',
@@ -1086,12 +1203,23 @@ class DatabaseService {
             .match(_subdocumentFilter(spec, parentId, docId))
             .maybeSingle()
             .timeout(_readTimeout);
+        await _ensureLocalCacheLoaded();
+        if (_hasPendingSubdocumentWrite(
+            parentCollection, parentId, subcollection, docId)) {
+          return _localSubcollections[path]?[docId];
+        }
         if (data != null) {
           _localSubcollections.putIfAbsent(path, () => {})[docId] =
               Map<String, dynamic>.from(data);
           unawaited(_persistSubcollections());
           return Map<String, dynamic>.from(data);
         }
+
+        if (_localSubcollections[path]?.remove(docId) != null) {
+          _notifyCollection(path);
+          unawaited(_persistSubcollections());
+        }
+        return null;
       } catch (e) {
         debugPrint('[DatabaseService] Supabase subdocument read failed: $e');
       }
@@ -1115,15 +1243,9 @@ class DatabaseService {
             .select()
             .eq(spec.parentColumn, parentId)
             .timeout(_readTimeout);
-        if (rows.isNotEmpty) {
-          _localSubcollections[path] = {
-            for (final row in rows)
-              _subdocumentId(spec, Map<String, dynamic>.from(row)):
-                  Map<String, dynamic>.from(row),
-          };
-          unawaited(_persistSubcollections());
-          return rows.map((row) => Map<String, dynamic>.from(row)).toList();
-        }
+        await _ensureLocalCacheLoaded();
+        return _reconcileSubcollection(
+            parentCollection, parentId, subcollection, spec, rows);
       } catch (e) {
         debugPrint('[DatabaseService] Supabase subcollection read failed: $e');
       }
@@ -1159,20 +1281,15 @@ class DatabaseService {
     String subcollection,
     _SubcollectionSpec spec,
   ) async* {
-    final path = '$parentCollection/$parentId/$subcollection';
     try {
       final rows = client
           .from(spec.table)
           .stream(primaryKey: spec.primaryKey)
           .eq(spec.parentColumn, parentId);
       await for (final batch in rows) {
-        final docs =
-            batch.map((row) => Map<String, dynamic>.from(row)).toList();
-        _localSubcollections[path] = {
-          for (final doc in docs) _subdocumentId(spec, doc): doc,
-        };
-        unawaited(_persistSubcollections());
-        yield docs;
+        await _ensureLocalCacheLoaded();
+        yield _reconcileSubcollection(
+            parentCollection, parentId, subcollection, spec, batch);
       }
     } catch (e) {
       debugPrint(

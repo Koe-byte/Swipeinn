@@ -43,6 +43,11 @@ abstract class AuthRepository {
   /// Re-reads the user record so a freshly clicked verification link is seen.
   Future<AuthIdentity> reloadIdentity();
 
+  /// Confirms that the persisted session still maps to an auth user on the
+  /// server. Returns false only when the server explicitly rejects the account;
+  /// network failures return true so an offline start is not a logout.
+  Future<bool> isSessionValid();
+
   Future<void> sendPasswordReset(String email);
 
   Future<UserModel?> fetchProfile(String uid);
@@ -125,7 +130,7 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() => _client.auth.signOut(scope: SignOutScope.local);
 
   @override
   Future<void> sendEmailVerification({String? email}) async {
@@ -150,6 +155,34 @@ class SupabaseAuthRepository implements AuthRepository {
     if (user == null) throw StateError('Session ended while reloading.');
 
     return _toIdentity(user);
+  }
+
+  @override
+  Future<bool> isSessionValid() async {
+    if (_client.auth.currentSession == null) return false;
+
+    try {
+      await _client.auth.getUser().timeout(const Duration(seconds: 6));
+      return true;
+    } on AuthRetryableFetchException {
+      // Offline. Keep the session and let the next launch validate it.
+      return true;
+    } on AuthException catch (error) {
+      final code = error.code;
+      final status = error.statusCode;
+      if (code == 'user_not_found' ||
+          code == 'session_not_found' ||
+          code == 'refresh_token_not_found' ||
+          status == '403') {
+        return false;
+      }
+      // A 401 can simply mean the access token expired; the client refreshes
+      // those automatically, so do not turn it into a logout here.
+      return true;
+    } catch (_) {
+      // Unknown failure: never sign someone out because of it.
+      return true;
+    }
   }
 
   @override
