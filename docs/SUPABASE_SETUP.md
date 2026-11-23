@@ -7,9 +7,9 @@ database, no server, and no build-time secret.
 
 | Item | Value |
 | --- | --- |
-| Project ref | `bjvsuzpqnzpdacxreqrl` |
-| API URL | `https://bjvsuzpqnzpdacxreqrl.supabase.co` |
-| Dashboard | <https://supabase.com/dashboard/project/bjvsuzpqnzpdacxreqrl> |
+| Project ref | Your development project's reference ID |
+| API URL | Copy your project's URL from its Connect dialog |
+| Dashboard | <https://supabase.com/dashboard/projects> |
 | Region | matches the project's creation settings |
 | Storage buckets | `listing-photos` and `avatars` (public read) |
 
@@ -27,7 +27,8 @@ you ever need one.
 
 ## 2. Run the migrations
 
-In order, in the SQL editor (<https://supabase.com/dashboard/project/bjvsuzpqnzpdacxreqrl/sql/new>):
+Create a development project in the dashboard, then open its SQL editor.
+Run the following migrations in order:
 
 1. `supabase/migrations/0001_init.sql` — tables, indexes, foreign keys.
 2. `supabase/migrations/0002_security.sql` — RLS policies, grants, helper
@@ -62,7 +63,7 @@ With the CLI instead of the dashboard:
 
 ```powershell
 npx supabase login
-npx supabase link --project-ref bjvsuzpqnzpdacxreqrl
+npx supabase link --project-ref <your-dev-project-ref>
 npx supabase db push
 ```
 
@@ -83,9 +84,9 @@ email change), and it resends the confirmation link.
 
 **Authentication → URL Configuration**
 
-- Site URL: `https://swipeinn.ibonnash.workers.dev`
-- Redirect URLs: add `https://swipeinn.ibonnash.workers.dev` and
-  `http://localhost:8080` for local web runs. Confirmation and password-reset
+- Site URL: your development deployment's HTTPS origin, or
+  `http://localhost:8080` for local-only web development (`flutter run -d chrome --web-port 8080 --dart-define-from-file=supabase.env.json`).
+- Redirect URLs: add the origins you use for development. Confirmation and password-reset
   links land on the Site URL, so a `localhost` Site URL is unreachable from a
   phone.
 
@@ -244,7 +245,7 @@ For a **full test-project reset**, take a backup first. With Docker Desktop
 running, use PowerShell and the intended project ref:
 
 ```powershell
-$project = 'bjvsuzpqnzpdacxreqrl'
+$project = Read-Host 'Development project ref to back up'
 $backup = Join-Path "$env:LOCALAPPDATA\Swipeinn\backups" "$project-$(Get-Date -Format yyyyMMdd-HHmmss)"
 New-Item -ItemType Directory -Path $backup -ErrorAction Stop
 npx supabase db dump --remote=$project --role-only --file "$backup\roles.sql"
