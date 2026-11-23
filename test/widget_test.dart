@@ -437,7 +437,8 @@ void main() {
     );
   });
 
-  testWidgets('the reviewed state can bring passed cards back',
+  testWidgets(
+      'swiping a shown passed card offline advances the deck until Undo',
       (tester) async {
     final fake = FakeAuthRepository(
       initialIdentity: _identity,
@@ -459,6 +460,22 @@ void main() {
 
     expect(find.text('Lahug Studio'), findsOneWidget);
     expect(listings.passes['uid-1'], contains('listing-2'));
+    listings.passSynced = false;
+    final card = find.byKey(const Key('listing-2'));
+    // Action snackbars can persist; dismiss the first pass's Undo before
+    // exercising the second one.
+    ScaffoldMessenger.of(tester.element(card)).removeCurrentSnackBar();
+    await _advance(tester);
+    await tester.drag(card, Offset(-tester.getSize(card).width * 0.8, 0));
+    await _advance(tester);
+    await _advance(tester);
+    expect(tester.takeException(), isNull);
+    expect(card, findsNothing);
+    expect(find.textContaining('It will sync once'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await _advance(tester);
+    expect(card, findsOneWidget);
+    expect(listings.passes['uid-1'], isNot(contains('listing-2')));
     await _drainSnackbars(tester);
   });
 

@@ -168,6 +168,8 @@ class FakeListingsRepository implements ListingsRepository {
     }
   }
 
+  bool passSynced = true;
+
   @override
   Future<bool> pass({
     required String listingId,
@@ -175,7 +177,7 @@ class FakeListingsRepository implements ListingsRepository {
   }) async {
     passes.putIfAbsent(requesterUid, () => <String>{}).add(listingId);
     _passEvents.add(null);
-    return true;
+    return passSynced;
   }
 
   @override
@@ -195,7 +197,8 @@ class FakeListingsRepository implements ListingsRepository {
   }) async {
     final existing = likes[listingId]?[requesterUid];
     if (existing == null) return false;
-    likes[listingId]![requesterUid] = _withStatus(existing, LikeStatus.rejected);
+    likes[listingId]![requesterUid] =
+        _withStatus(existing, LikeStatus.rejected);
     _likeController(listingId).add(null);
     _likeEvents.add(null);
     return true;

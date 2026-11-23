@@ -24,6 +24,13 @@ class _StudentDiscoveryScreenState
 
   /// Passed cards are hidden by default but can be reviewed again.
   bool _showPassed = false;
+  // Past passes are visible during review; fresh dismissals must still advance.
+  final Set<String> _passedDuringReview = {};
+
+  void _setShowPassed(bool value) => setState(() {
+        _showPassed = value;
+        _passedDuringReview.clear();
+      });
 
   /// Cards liked or passed this session. The streams can take a beat to catch
   /// up, and the deck must advance immediately. They are tracked separately so
@@ -68,7 +75,7 @@ class _StudentDiscoveryScreenState
   ) {
     if (_likedThisSession.contains(listingId)) return true;
     if (likedIds.contains(listingId)) return true;
-    if (_showPassed) return false;
+    if (_showPassed) return _passedDuringReview.contains(listingId);
     if (_unpassedThisSession.contains(listingId)) return false;
     if (_passedThisSession.contains(listingId)) return true;
     return passedIds.contains(listingId);
@@ -187,7 +194,7 @@ class _StudentDiscoveryScreenState
       // Everything available was liked or passed.
       return _ReviewedEveryListingState(
         canShowPassed: canShowPassed,
-        onShowPassed: () => setState(() => _showPassed = true),
+        onShowPassed: () => _setShowPassed(true),
         onRefresh: _refresh,
       );
     }
@@ -302,6 +309,7 @@ class _StudentDiscoveryScreenState
 
     setState(() {
       _passedThisSession.add(listing.id);
+      if (_showPassed) _passedDuringReview.add(listing.id);
       _unpassedThisSession.remove(listing.id);
     });
 
@@ -328,7 +336,10 @@ class _StudentDiscoveryScreenState
       );
     } catch (error) {
       if (!mounted) return;
-      setState(() => _passedThisSession.remove(listing.id));
+      setState(() {
+        _passedThisSession.remove(listing.id);
+        _passedDuringReview.remove(listing.id);
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not save that pass: $error')),
       );
@@ -341,6 +352,7 @@ class _StudentDiscoveryScreenState
 
     setState(() {
       _passedThisSession.remove(listing.id);
+      _passedDuringReview.remove(listing.id);
       _unpassedThisSession.add(listing.id);
     });
 
@@ -361,7 +373,11 @@ class _StudentDiscoveryScreenState
       }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _passedThisSession.add(listing.id));
+      setState(() {
+        _passedThisSession.add(listing.id);
+        _unpassedThisSession.remove(listing.id);
+        if (_showPassed) _passedDuringReview.add(listing.id);
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not undo that pass: $error')),
       );
@@ -459,8 +475,8 @@ class _StudentDiscoveryScreenState
                     ),
                     value: _showPassed,
                     onChanged: (value) {
-                      setSheetState(() => _showPassed = value);
-                      setState(() => _showPassed = value);
+                      _setShowPassed(value);
+                      setSheetState(() {});
                     },
                   ),
                   const SizedBox(height: 12),
