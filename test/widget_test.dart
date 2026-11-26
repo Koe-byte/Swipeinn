@@ -347,7 +347,7 @@ void main() {
 
     // Your own place already lives in My Listings. Discover is other people's
     // deck, so it shows the dedicated "only your listings" empty state.
-    expect(find.text('Discover rentals'), findsOneWidget);
+    expect(find.text('Homes'), findsOneWidget);
     expect(find.text('Lahug Studio'), findsNothing);
     expect(find.text('No other places yet'), findsOneWidget);
     await _drainSnackbars(tester);
@@ -366,7 +366,8 @@ void main() {
     await _advance(tester);
 
     expect(find.text('Lahug Studio'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.favorite));
+    final card = find.byKey(const Key('listing-2'));
+    await tester.drag(card, Offset(tester.getSize(card).width * 0.8, 0));
     await _advance(tester);
 
     final like = listings.likes['listing-2']?['uid-1'];
@@ -389,7 +390,8 @@ void main() {
     await _advance(tester);
 
     expect(find.text('Lahug Studio'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('discover_like')));
+    final card = find.byKey(const Key('listing-2'));
+    await tester.drag(card, Offset(tester.getSize(card).width * 0.8, 0));
     await _advance(tester);
 
     expect(find.text('Lahug Studio'), findsNothing);
@@ -418,7 +420,8 @@ void main() {
     await _advance(tester);
 
     expect(find.text('Lahug Studio'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('discover_pass')));
+    final card = find.byKey(const Key('listing-2'));
+    await tester.drag(card, Offset(-tester.getSize(card).width * 0.8, 0));
     await _advance(tester);
 
     expect(listings.passes['uid-1'], contains('listing-2'));
@@ -450,7 +453,11 @@ void main() {
     await tester.pumpWidget(_appWith(fake, listings: listings));
     await _advance(tester);
 
-    await tester.tap(find.byKey(const Key('discover_pass')));
+    final firstCard = find.byKey(const Key('listing-2'));
+    await tester.drag(
+      firstCard,
+      Offset(-tester.getSize(firstCard).width * 0.8, 0),
+    );
     await _advance(tester);
     await _drainSnackbars(tester);
 
@@ -495,7 +502,7 @@ void main() {
     await tester.pumpWidget(_appWith(fake, listings: listings));
     await _advance(tester);
 
-    expect(find.textContaining('FITS 3'), findsOneWidget);
+    expect(find.text('Fits 3 people'), findsOneWidget);
 
     await tester.tap(find.text('Lahug Studio'));
     await _advance(tester);
@@ -543,7 +550,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(listings.listings.values.single.capacity, 3);
-    expect(find.textContaining('FITS 3'), findsOneWidget);
+    expect(find.text('Fits 3 people'), findsOneWidget);
     await _drainSnackbars(tester);
   });
 

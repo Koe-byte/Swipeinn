@@ -1,9 +1,12 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/listing_model.dart';
 import 'listings_provider.dart';
 import '../../../core/navigation/route_names.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/glass_surface.dart';
 import '../../auth/presentation/auth_provider.dart';
 
 class StudentDiscoveryScreen extends ConsumerStatefulWidget {
@@ -157,22 +160,62 @@ class _StudentDiscoveryScreenState
       );
     }
     return Scaffold(
+      backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(
-        title: const Text('Discover rentals'),
+        toolbarHeight: 82,
+        titleSpacing: 20,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'YOU ARE LOOKING FOR',
+              style: TextStyle(
+                color: AppTheme.textSecondary,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Homes',
+              style: TextStyle(
+                color: AppTheme.navyDark,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: Colors.transparent,
         actions: [
-          IconButton(
-            key: const Key('discover_refresh'),
-            tooltip: 'Refresh listings',
-            icon: const Icon(Icons.refresh),
-            onPressed: _refresh,
+          GlassSurface(
+            borderRadius: BorderRadius.circular(20),
+            blurSigma: 16,
+            fillOpacity: 0.62,
+            child: IconButton(
+              key: const Key('discover_refresh'),
+              tooltip: 'Refresh listings',
+              icon: const Icon(Icons.refresh),
+              onPressed: _refresh,
+            ),
           ),
-          IconButton(
-            icon: const Icon(Icons.tune),
-            onPressed: () => _showFilterSheet(context),
+          const SizedBox(width: 8),
+          GlassSurface(
+            borderRadius: BorderRadius.circular(20),
+            blurSigma: 16,
+            fillOpacity: 0.62,
+            child: IconButton(
+              key: const Key('discover_filters'),
+              tooltip: 'Discovery filters',
+              icon: const Icon(Icons.tune),
+              onPressed: () => _showFilterSheet(context),
+            ),
           ),
+          const SizedBox(width: 16),
         ],
       ),
-      body: body,
+      body: _DiscoveryBackdrop(child: body),
     );
   }
 
@@ -201,59 +244,14 @@ class _StudentDiscoveryScreenState
 
     final listing = listings.first;
 
-    return Column(
-      children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: _SwipeListingCard(
-              listing: listing,
-              onTap: () => _openListing(listing),
-              onPass: () => _passListing(listing),
-              onLike: () => _likeListing(listing),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 20),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              // Pass Button
-              FloatingActionButton(
-                key: const Key('discover_pass'),
-                heroTag: 'pass_btn',
-                backgroundColor: Colors.white,
-                foregroundColor: AppTheme.passRed,
-                elevation: 4,
-                tooltip: 'Not for me',
-                onPressed: () => _passListing(listing),
-                child: const Icon(Icons.close, size: 32),
-              ),
-              // Info Button
-              FloatingActionButton.small(
-                heroTag: 'info_btn',
-                backgroundColor: Colors.grey.shade100,
-                foregroundColor: AppTheme.navyDark,
-                elevation: 2,
-                onPressed: () => _openListing(listing),
-                child: const Icon(Icons.info_outline),
-              ),
-              // Like Button
-              FloatingActionButton(
-                key: const Key('discover_like'),
-                heroTag: 'like_btn',
-                backgroundColor: AppTheme.primaryAmber,
-                foregroundColor: AppTheme.navyDark,
-                elevation: 4,
-                tooltip: 'Interested',
-                onPressed: () => _likeListing(listing),
-                child: const Icon(Icons.favorite, size: 32),
-              ),
-            ],
-          ),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      child: _SwipeListingCard(
+        listing: listing,
+        onTap: () => _openListing(listing),
+        onPass: () => _passListing(listing),
+        onLike: () => _likeListing(listing),
+      ),
     );
   }
 
@@ -748,7 +746,7 @@ class _ReviewedEveryListingState extends StatelessWidget {
   }
 }
 
-class _SwipeListingCard extends StatelessWidget {
+class _SwipeListingCard extends StatefulWidget {
   final ListingModel listing;
   final VoidCallback onTap;
   final VoidCallback onPass;
@@ -762,87 +760,162 @@ class _SwipeListingCard extends StatelessWidget {
   });
 
   @override
+  State<_SwipeListingCard> createState() => _SwipeListingCardState();
+}
+
+class _SwipeListingCardState extends State<_SwipeListingCard> {
+  double _swipeProgress = 0;
+  DismissDirection? _swipeDirection;
+
+  @override
   Widget build(BuildContext context) {
     final card = Card(
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      elevation: 6,
+      color: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      elevation: 4,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (listing.photos.isNotEmpty)
+          if (widget.listing.photos.isNotEmpty)
             Image.network(
-              listing.photos.first,
+              widget.listing.photos.first,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) => Container(
-                color: Colors.grey.shade300,
+                color: const Color(0xFFCBD5D1),
                 alignment: Alignment.center,
                 child: const Icon(Icons.image_not_supported_outlined,
-                    color: Colors.white70, size: 36),
+                    color: Colors.white, size: 36),
               ),
             )
           else
-            Container(color: Colors.grey.shade300),
-          // Gradient Overlay
-          Container(
+            Container(color: const Color(0xFFCBD5D1)),
+          const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.black.withOpacity(0.1),
+                  Color(0x220F172A),
                   Colors.transparent,
-                  Colors.black.withOpacity(0.85),
+                  Color(0x001E293B),
+                  Color(0xE61E293B),
                 ],
+                stops: [0, 0.28, 0.55, 1],
               ),
             ),
           ),
-          // Info Content
           Positioned(
-            bottom: 20,
-            left: 20,
-            right: 20,
+            top: 16,
+            left: 16,
+            right: 16,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _ListingInfoPill(
+                  icon: Icons.apartment_outlined,
+                  label: widget.listing.propertyType.label,
+                ),
+                _ListingInfoPill(
+                  icon: Icons.people_outline,
+                  label: widget.listing.capacity == 1
+                      ? 'Fits 1 person'
+                      : 'Fits ${widget.listing.capacity} people',
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            bottom: 16,
+            left: 16,
+            right: 16,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  listing.title,
+                  '₱${widget.listing.monthlyRent.toStringAsFixed(0)}',
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 4),
                 Text(
-                  '₱${listing.monthlyRent.toStringAsFixed(0)} / mo • '
-                  '${listing.propertyType.label.toUpperCase()} • '
-                  'FITS ${listing.capacity}',
+                  widget.listing.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: AppTheme.primaryAmber,
-                    fontSize: 16,
+                    color: Colors.white,
+                    fontSize: 19,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  children: listing.amenities
-                      .take(3)
-                      .map((a) => Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    const Icon(Icons.place_outlined,
+                        color: AppTheme.sageLight, size: 16),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        '${widget.listing.latitude.toStringAsFixed(4)}, '
+                        '${widget.listing.longitude.toStringAsFixed(4)}',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.84),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '/ month',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                GlassSurface(
+                  borderRadius: BorderRadius.circular(18),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  fillOpacity: 0.76,
+                  blurSigma: 18,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.auto_awesome,
+                              color: AppTheme.sageDeep, size: 15),
+                          SizedBox(width: 7),
+                          Expanded(
                             child: Text(
-                              a,
-                              style: const TextStyle(
-                                  color: Colors.white, fontSize: 11),
+                              'We think you will love this',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppTheme.navyDark,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
                             ),
-                          ))
-                      .toList(),
+                          ),
+                        ],
+                      ),
+                      if (widget.listing.amenities.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 5,
+                          children: widget.listing.amenities
+                              .take(3)
+                              .map((amenity) => _AmenityPill(amenity))
+                              .toList(),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -851,24 +924,210 @@ class _SwipeListingCard extends StatelessWidget {
       ),
     );
 
-    // A tap opens the full listing. A horizontal swipe is the same pass/like
-    // gesture as the buttons below the card.
-    final tappable = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: card,
-    );
-
     return Dismissible(
-      key: Key(listing.id),
+      key: Key(widget.listing.id),
+      background: _SwipeStatusBadge(
+        label: 'UNLOCK',
+        icon: Icons.favorite_border,
+        color: AppTheme.sageDeep,
+        alignment: Alignment.centerLeft,
+        opacity: _swipeDirection == DismissDirection.startToEnd
+            ? _swipeProgress
+            : 0,
+      ),
+      secondaryBackground: _SwipeStatusBadge(
+        label: 'PASS',
+        icon: Icons.close,
+        color: AppTheme.passRed,
+        alignment: Alignment.centerRight,
+        opacity: _swipeDirection == DismissDirection.endToStart
+            ? _swipeProgress
+            : 0,
+      ),
+      onUpdate: (details) {
+        setState(() {
+          _swipeDirection = details.direction;
+          _swipeProgress = details.progress.clamp(0.0, 1.0).toDouble();
+        });
+      },
       onDismissed: (direction) {
         if (direction == DismissDirection.endToStart) {
-          onPass();
+          widget.onPass();
         } else {
-          onLike();
+          widget.onLike();
         }
       },
-      child: tappable,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: card,
+      ),
+    );
+  }
+}
+
+class _DiscoveryBackdrop extends StatelessWidget {
+  final Widget child;
+
+  const _DiscoveryBackdrop({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: AppTheme.backgroundLight),
+          Positioned(
+            left: -150,
+            top: -130,
+            child: _SoftTint(color: const Color(0xFFC6E2DA)),
+          ),
+          Positioned(
+            right: -170,
+            top: 100,
+            child: _SoftTint(color: const Color(0xFFEBE0D4)),
+          ),
+          Positioned(
+            right: -130,
+            bottom: -180,
+            child: _SoftTint(color: const Color(0xFFF4D3D6)),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _SoftTint extends StatelessWidget {
+  final Color color;
+
+  const _SoftTint({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return ImageFiltered(
+      imageFilter: ImageFilter.blur(sigmaX: 56, sigmaY: 56),
+      child: Container(
+        width: 340,
+        height: 340,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [color.withValues(alpha: 0.38), color.withValues(alpha: 0)],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ListingInfoPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _ListingInfoPill({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassSurface(
+      borderRadius: BorderRadius.circular(20),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      blurSigma: 16,
+      fillOpacity: 0.72,
+      softShadow: false,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: AppTheme.sageDeep),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppTheme.navyDark,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AmenityPill extends StatelessWidget {
+  final String label;
+
+  const _AmenityPill(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassSurface(
+      borderRadius: BorderRadius.circular(14),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      blurSigma: 12,
+      fillOpacity: 0.72,
+      softShadow: false,
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: AppTheme.navyDark,
+          fontSize: 10,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+}
+
+class _SwipeStatusBadge extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final Alignment alignment;
+  final double opacity;
+
+  const _SwipeStatusBadge({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.alignment,
+    required this.opacity,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.transparent,
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: AnimatedOpacity(
+        opacity: opacity,
+        duration: const Duration(milliseconds: 140),
+        child: GlassSurface(
+          borderRadius: BorderRadius.circular(18),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          blurSigma: 16,
+          fillOpacity: 0.76,
+          borderColor: color.withValues(alpha: 0.48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color, size: 18),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
