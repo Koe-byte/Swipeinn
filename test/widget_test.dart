@@ -347,7 +347,7 @@ void main() {
 
     // Your own place already lives in My Listings. Discover is other people's
     // deck, so it shows the dedicated "only your listings" empty state.
-    expect(find.text('Discover rentals'), findsOneWidget);
+    expect(find.text('Homes'), findsOneWidget);
     expect(find.text('Lahug Studio'), findsNothing);
     expect(find.text('No other places yet'), findsOneWidget);
     await _drainSnackbars(tester);

@@ -134,10 +134,10 @@ class LandlordStudioScreen extends ConsumerWidget {
                                 const SizedBox(height: 4),
                                 Text(
                                   '₱${listing.monthlyRent.toStringAsFixed(0)} / month • '
-                                  '${listing.propertyType.label.toUpperCase()} • '
+                                  '${listing.propertyType.label} • '
                                   'FITS ${listing.capacity}',
                                   style: const TextStyle(
-                                    color: AppTheme.primaryDarkAmber,
+                                    color: AppTheme.sageDeep,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
