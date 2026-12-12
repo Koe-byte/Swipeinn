@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../domain/user_model.dart';
 import 'auth_provider.dart';
 import 'auth_ui.dart';
@@ -104,7 +105,7 @@ class _PreferencesOnboardingScreenState
     final name = state.user?.displayName ?? '';
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(
         automaticallyImplyLeading: widget.editing,
         title: Text(widget.editing ? 'Edit preferences' : 'Your preferences'),
@@ -118,38 +119,42 @@ class _PreferencesOnboardingScreenState
             ),
         ],
       ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  LinearProgressIndicator(
-                    value: (_step + 1) / 2,
-                    backgroundColor: Colors.grey.shade200,
-                    color: AppTheme.primaryAmber,
-                    minHeight: 6,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Step ${_step + 1} of 2',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary,
-                      fontWeight: FontWeight.w600,
+      body: AmbientBackdrop(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LinearProgressIndicator(
+                      value: (_step + 1) / 2,
+                      backgroundColor:
+                          AppTheme.sageLight.withValues(alpha: 0.3),
+                      color: AppTheme.sageDeep,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  if (state.errorMessage != null)
-                    AuthErrorBanner(message: state.errorMessage!),
-                  if (_step == 0)
-                    ..._buildStepOne(name)
-                  else
-                    ..._buildStepTwo(state.isSubmitting),
-                ],
+                    const SizedBox(height: 8),
+                    Text(
+                      'Step ${_step + 1} of 2',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    if (state.errorMessage != null)
+                      AuthErrorBanner(message: state.errorMessage!),
+                    if (_step == 0)
+                      ..._buildStepOne(name)
+                    else
+                      ..._buildStepTwo(state.isSubmitting),
+                  ],
+                ),
               ),
             ),
           ),
@@ -193,8 +198,8 @@ class _PreferencesOnboardingScreenState
                 }
               });
             },
-            selectedColor: AppTheme.primaryAmber.withOpacity(0.35),
-            checkmarkColor: AppTheme.navyDark,
+            selectedColor: AppTheme.sageLight.withValues(alpha: 0.45),
+            checkmarkColor: AppTheme.sageDeep,
           );
         }).toList(),
       ),
@@ -213,7 +218,7 @@ class _PreferencesOnboardingScreenState
         min: 1000,
         max: _maxBudget.toDouble(),
         divisions: 49,
-        activeColor: AppTheme.primaryAmber,
+        activeColor: AppTheme.sageDeep,
         labels: RangeLabels(
           _peso.format(_budget.start.round()),
           _peso.format(_budget.end.round()),
@@ -269,7 +274,7 @@ class _PreferencesOnboardingScreenState
             label: Text(window.label),
             selected: _moveInWindow == window,
             onSelected: (_) => setState(() => _moveInWindow = window),
-            selectedColor: AppTheme.primaryAmber.withOpacity(0.35),
+            selectedColor: AppTheme.sageLight.withValues(alpha: 0.45),
           );
         }).toList(),
       ),
@@ -283,7 +288,7 @@ class _PreferencesOnboardingScreenState
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: AppTheme.navyDark,
+                  color: Colors.white,
                 ),
               )
             : Text(widget.editing ? 'Save preferences' : 'Start browsing'),

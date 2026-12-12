@@ -73,7 +73,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     final isLoading = authState.isSubmitting;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -180,7 +180,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: AppTheme.navyDark,
+                              color: Colors.white,
                             ),
                           )
                         : const Text('Create Account'),

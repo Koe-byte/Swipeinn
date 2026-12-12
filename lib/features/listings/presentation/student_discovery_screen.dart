@@ -1,14 +1,13 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
-import '../../../core/navigation/route_names.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/glass_surface.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../domain/listing_model.dart';
+import 'listing_detail_sheet.dart';
 import 'listings_provider.dart';
 
 class StudentDiscoveryScreen extends ConsumerStatefulWidget {
@@ -22,6 +21,7 @@ class StudentDiscoveryScreen extends ConsumerStatefulWidget {
 class _StudentDiscoveryScreenState
     extends ConsumerState<StudentDiscoveryScreen> {
   static const double _maxBudgetFilter = 50000.0;
+  static final NumberFormat _peso = NumberFormat.decimalPattern();
 
   double _maxRentFilter = _maxBudgetFilter;
   PropertyType? _selectedPropertyTypeFilter;
@@ -136,6 +136,7 @@ class _StudentDiscoveryScreenState
             _HiddenListingsBanner(
               count: hiddenCount,
               budget: _maxRentFilter,
+              propertyType: _selectedPropertyTypeFilter,
               onShowAll: _showAllListings,
             ),
           Expanded(
@@ -152,65 +153,36 @@ class _StudentDiscoveryScreenState
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
-      appBar: AppBar(
-        toolbarHeight: 82,
-        titleSpacing: 20,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Discover rentals',
-              style: TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
+      body: AmbientBackdrop(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              TabHeader(
+                kicker: 'You are looking for',
+                title: 'Homes',
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                actions: [
+                  GlassIconButton(
+                    icon: Icons.refresh,
+                    tooltip: 'Refresh listings',
+                    buttonKey: const Key('discover_refresh'),
+                    onPressed: _refresh,
+                  ),
+                  GlassIconButton(
+                    icon: Icons.tune,
+                    tooltip: 'Discovery filters',
+                    buttonKey: const Key('discover_filters'),
+                    showBadge: hiddenCount > 0,
+                    onPressed: () => _showFilterSheet(context),
+                  ),
+                ],
               ),
-            ),
-            SizedBox(height: 2),
-            Text(
-              'Homes',
-              style: TextStyle(
-                color: AppTheme.navyDark,
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ],
+              Expanded(child: body),
+            ],
+          ),
         ),
-        actions: [
-          GlassSurface(
-            borderRadius: BorderRadius.circular(20),
-            blurSigma: 16,
-            fillOpacity: 0.68,
-            child: IconButton(
-              key: const Key('discover_refresh'),
-              tooltip: 'Refresh listings',
-              icon: const Icon(Icons.refresh, color: AppTheme.navyDark),
-              onPressed: _refresh,
-            ),
-          ),
-          const SizedBox(width: 8),
-          GlassSurface(
-            borderRadius: BorderRadius.circular(20),
-            blurSigma: 16,
-            fillOpacity: 0.68,
-            child: IconButton(
-              key: const Key('discover_filters'),
-              tooltip: 'Discovery filters',
-              icon: const Icon(Icons.tune, color: AppTheme.navyDark),
-              onPressed: () => _showFilterSheet(context),
-            ),
-          ),
-          const SizedBox(width: 16),
-        ],
       ),
-      body: _DiscoveryBackdrop(child: body),
     );
   }
 
@@ -236,64 +208,28 @@ class _StudentDiscoveryScreenState
     }
 
     final listing = listings.first;
+    final nextListing = listings.length > 1 ? listings[1] : null;
 
-    return Column(
-      children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: _SwipeListingCard(
-              listing: listing,
-              onTap: () => _openListing(listing),
-              onPass: () => _passListing(listing),
-              onLike: () => _likeListing(listing),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _GlassActionButton(
-                key: const Key('discover_pass'),
-                icon: Icons.close,
-                iconColor: AppTheme.passRed,
-                tooltip: 'Not for me',
-                size: 54,
-                onPressed: () => _passListing(listing),
-              ),
-              _GlassActionButton(
-                key: const Key('discover_info'),
-                icon: Icons.info_outline,
-                iconColor: AppTheme.navyDark,
-                tooltip: 'Listing details',
-                size: 44,
-                onPressed: () => _openListing(listing),
-              ),
-              _GlassActionButton(
-                key: const Key('discover_like'),
-                icon: Icons.favorite,
-                iconColor: AppTheme.sageDeep,
-                tooltip: 'Interested',
-                size: 58,
-                sageHighlight: true,
-                onPressed: () => _likeListing(listing),
-              ),
-            ],
-          ),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: _SwipeListingCard(
+        listing: listing,
+        nextListing: nextListing,
+        onTap: () => _openListing(listing),
+        onPass: () => _passListing(listing),
+        onLike: () => _likeListing(listing),
+      ),
     );
   }
 
   Future<void> _openListing(ListingModel listing) async {
-    final liked = await Navigator.of(context).pushNamed<bool>(
-      AppRoutes.listingDetail,
-      arguments: ListingDetailArgs(listingId: listing.id),
-    );
-    if (!mounted || liked != true) return;
-    setState(() => _likedThisSession.add(listing.id));
+    final action = await showListingDetailSheet(context, listing);
+    if (!mounted || action == null) return;
+    if (action == ListingSheetAction.like) {
+      await _likeListing(listing);
+    } else {
+      await _passListing(listing);
+    }
   }
 
   Future<void> _likeListing(ListingModel listing) async {
@@ -313,9 +249,9 @@ class _StudentDiscoveryScreenState
         SnackBar(
           content: Text(
             synced
-                ? 'Liked "${listing.title}"! Sent to the owner.'
-                : 'Liked "${listing.title}" on this device. It will sync once '
-                    'the connection is back.',
+                ? 'Unlocked "${listing.title}"! Interest sent to the owner.'
+                : 'Unlocked "${listing.title}" on this device. It will sync '
+                    'once the connection is back.',
           ),
           duration: const Duration(seconds: 1),
           backgroundColor: AppTheme.navyDark,
@@ -419,178 +355,240 @@ class _StudentDiscoveryScreenState
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
-            return GlassSurface(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-              fillOpacity: 0.94,
-              blurSigma: 24,
-              padding: const EdgeInsets.all(24.0),
-              child: SafeArea(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            return GlassSheetCard(
+              maxHeightFactor: 0.84,
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SheetHandle(),
+                  const SizedBox(height: 16),
+                  Row(
                     children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: AppTheme.textSecondary.withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Discovery Filters',
-                        style: TextStyle(
-                          color: AppTheme.navyDark,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 20,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Max Monthly Budget',
-                            style: TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                            ),
-                          ),
-                          Text(
-                            '₱${_maxRentFilter.round()}',
-                            style: const TextStyle(
-                              color: AppTheme.sageDeep,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Slider(
-                        value: _maxRentFilter,
-                        min: 2000,
-                        max: _maxBudgetFilter,
-                        divisions: 48,
-                        activeColor: AppTheme.sage,
-                        inactiveColor:
-                            AppTheme.sageLight.withValues(alpha: 0.35),
-                        onChanged: (val) {
-                          setSheetState(() => _maxRentFilter = val);
-                          setState(() => _maxRentFilter = val);
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Property Type',
-                        style: TextStyle(
-                          color: AppTheme.navyDark,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('All'),
-                            selected: _selectedPropertyTypeFilter == null,
-                            onSelected: (selected) {
-                              setSheetState(
-                                  () => _selectedPropertyTypeFilter = null);
-                              setState(
-                                  () => _selectedPropertyTypeFilter = null);
-                            },
-                          ),
-                          ...PropertyType.values.map(
-                            (type) => ChoiceChip(
-                              label: Text(type.label),
-                              selected: _selectedPropertyTypeFilter == type,
-                              onSelected: (selected) {
-                                setSheetState(
-                                  () => _selectedPropertyTypeFilter =
-                                      selected ? type : null,
-                                );
-                                setState(() => _selectedPropertyTypeFilter =
-                                    selected ? type : null);
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Fits at least',
-                        style: TextStyle(
-                          color: AppTheme.navyDark,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [1, 2, 3, 4, 5].map((people) {
-                          return ChoiceChip(
-                            label: Text(people == 5 ? '5+' : '$people'),
-                            selected: _minCapacityFilter == people,
-                            onSelected: (_) {
-                              setSheetState(() => _minCapacityFilter = people);
-                              setState(() => _minCapacityFilter = people);
-                            },
-                          );
-                        }).toList(),
-                      ),
-                      const Divider(height: 28),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'Show places I passed',
+                      const Expanded(
+                        child: Text(
+                          'Discovery Filters',
                           style: TextStyle(
                             color: AppTheme.navyDark,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 20,
+                            letterSpacing: -0.3,
                           ),
                         ),
-                        subtitle: Text(
-                          '${ref.read(passedListingIdsProvider).valueOrNull?.length ?? 0} '
-                          'passed. Owners never see this.',
-                          style: const TextStyle(
-                            color: AppTheme.textSecondary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        value: _showPassed,
-                        activeColor: AppTheme.sage,
-                        onChanged: (value) {
-                          _setShowPassed(value);
-                          setSheetState(() {});
-                        },
                       ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(50),
-                          backgroundColor: AppTheme.sage,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+                      GestureDetector(
+                        onTap: () => Navigator.pop(ctx),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Text(
+                            'Done',
+                            style: TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                        child: const Text('Apply Filters'),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Max Monthly Budget',
+                          style: TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '₱${_peso.format(_maxRentFilter)}',
+                        style: const TextStyle(
+                          color: AppTheme.sageDeep,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 6,
+                      activeTrackColor: AppTheme.sageDeep,
+                      inactiveTrackColor:
+                          AppTheme.sageLight.withValues(alpha: 0.42),
+                      thumbColor: AppTheme.sageDeep,
+                      overlayColor: AppTheme.sageDeep.withValues(alpha: 0.12),
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 11,
+                        elevation: 3,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 20,
+                      ),
+                      trackShape: const RoundedRectSliderTrackShape(),
+                    ),
+                    child: Slider(
+                      value: _maxRentFilter,
+                      min: 2000,
+                      max: _maxBudgetFilter,
+                      divisions: 48,
+                      onChanged: (val) {
+                        setSheetState(() => _maxRentFilter = val);
+                        setState(() => _maxRentFilter = val);
+                      },
+                    ),
+                  ),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '₱2,000',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        '₱50,000',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Property Type',
+                    style: TextStyle(
+                      color: AppTheme.navyDark,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      SelectPill(
+                        label: 'All',
+                        selected: _selectedPropertyTypeFilter == null,
+                        onTap: () {
+                          setSheetState(
+                              () => _selectedPropertyTypeFilter = null);
+                          setState(() => _selectedPropertyTypeFilter = null);
+                        },
+                      ),
+                      ...PropertyType.values.map(
+                        (type) => SelectPill(
+                          label: type.label,
+                          selected: _selectedPropertyTypeFilter == type,
+                          onTap: () {
+                            final value = _selectedPropertyTypeFilter == type
+                                ? null
+                                : type;
+                            setSheetState(
+                                () => _selectedPropertyTypeFilter = value);
+                            setState(() => _selectedPropertyTypeFilter = value);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Fits at least',
+                    style: TextStyle(
+                      color: AppTheme.navyDark,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (var people = 1; people <= 5; people++) ...[
+                        if (people > 1) const SizedBox(width: 8),
+                        Expanded(
+                          child: SelectPill(
+                            label: people == 5 ? '5+' : '$people',
+                            selected: _minCapacityFilter == people,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            onTap: () {
+                              setSheetState(() => _minCapacityFilter = people);
+                              setState(() => _minCapacityFilter = people);
+                            },
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.only(top: 14),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        top: BorderSide(
+                          color: Color(0x33CBD5E1),
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Show places I passed',
+                                style: TextStyle(
+                                  color: AppTheme.navyDark,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${ref.read(passedListingIdsProvider).valueOrNull?.length ?? 0} '
+                                'passed. Owners never see this.',
+                                style: const TextStyle(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        GlassToggle(
+                          value: _showPassed,
+                          onChanged: (value) {
+                            _setShowPassed(value);
+                            setSheetState(() {});
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  PrimaryButton(
+                    label: 'Apply Filters',
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
               ),
             );
           },
@@ -600,65 +598,17 @@ class _StudentDiscoveryScreenState
   }
 }
 
-class _GlassActionButton extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String tooltip;
-  final double size;
-  final VoidCallback onPressed;
-  final bool sageHighlight;
-
-  const _GlassActionButton({
-    super.key,
-    required this.icon,
-    required this.iconColor,
-    required this.tooltip,
-    required this.size,
-    required this.onPressed,
-    this.sageHighlight = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(size / 2),
-        fillOpacity: sageHighlight ? 0.85 : 0.76,
-        blurSigma: 18,
-        sageAccent: sageHighlight,
-        borderColor: sageHighlight
-            ? AppTheme.sageLight.withValues(alpha: 0.6)
-            : Colors.white.withValues(alpha: 0.9),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(size / 2),
-          onTap: () {
-            HapticFeedback.lightImpact();
-            onPressed();
-          },
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Icon(
-              icon,
-              color: sageHighlight ? Colors.white : iconColor,
-              size: size * 0.48,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+/// The draggable deck card with the next card peeking underneath.
 class _SwipeListingCard extends StatefulWidget {
   final ListingModel listing;
+  final ListingModel? nextListing;
   final VoidCallback onTap;
   final VoidCallback onPass;
   final VoidCallback onLike;
 
   const _SwipeListingCard({
     required this.listing,
+    required this.nextListing,
     required this.onTap,
     required this.onPass,
     required this.onLike,
@@ -670,272 +620,375 @@ class _SwipeListingCard extends StatefulWidget {
 
 class _SwipeListingCardState extends State<_SwipeListingCard> {
   double _swipeProgress = 0;
-  DismissDirection? _swipeDirection;
+  DismissDirection _swipeDirection = DismissDirection.horizontal;
+
+  double get _rotation {
+    if (_swipeProgress == 0) return 0;
+    final sign = _swipeDirection == DismissDirection.startToEnd ? 1 : -1;
+    return sign * _swipeProgress * 0.12;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final card = Card(
-      clipBehavior: Clip.antiAlias,
-      color: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      elevation: 4,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (widget.listing.photos.isNotEmpty)
-            Image.network(
-              widget.listing.photos.first,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
-                color: const Color(0xFFCBD5D1),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.image_not_supported_outlined,
-                  color: Colors.white,
-                  size: 36,
+    final listing = widget.listing;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (widget.nextListing != null)
+          Positioned.fill(
+            child: Transform.translate(
+              offset: const Offset(0, 8),
+              child: Transform.scale(
+                scale: 0.95,
+                child: Opacity(
+                  opacity: 0.65,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _ListingPhoto(
+                          photos: widget.nextListing!.photos,
+                        ),
+                        ColoredBox(
+                          color: Colors.white.withValues(alpha: 0.25),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            )
-          else
-            Container(color: const Color(0xFFCBD5D1)),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x220F172A),
-                  Colors.transparent,
-                  Color(0x001E293B),
-                  Color(0xE61E293B),
+            ),
+          ),
+        Transform.rotate(
+          angle: _rotation,
+          child: Dismissible(
+            key: Key(listing.id),
+            background: const SizedBox.shrink(),
+            secondaryBackground: const SizedBox.shrink(),
+            onUpdate: (details) {
+              setState(() {
+                _swipeDirection = details.direction;
+                _swipeProgress = details.progress.clamp(0.0, 1.0).toDouble();
+              });
+            },
+            onDismissed: (direction) {
+              setState(() => _swipeProgress = 0);
+              if (direction == DismissDirection.endToStart) {
+                widget.onPass();
+              } else {
+                widget.onLike();
+              }
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onTap,
+              child: _DeckCardBody(
+                listing: listing,
+                swipeProgress: _swipeProgress,
+                swipeDirection: _swipeDirection,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DeckCardBody extends StatelessWidget {
+  final ListingModel listing;
+  final double swipeProgress;
+  final DismissDirection swipeDirection;
+
+  const _DeckCardBody({
+    required this.listing,
+    required this.swipeProgress,
+    required this.swipeDirection,
+  });
+
+  bool get _unlockVisible =>
+      swipeDirection == DismissDirection.startToEnd && swipeProgress > 0;
+
+  bool get _passVisible =>
+      swipeDirection == DismissDirection.endToStart && swipeProgress > 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.9)),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.navyDark.withValues(alpha: 0.16),
+            blurRadius: 34,
+            spreadRadius: -6,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _ListingPhoto(photos: listing.photos),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x331E293B),
+                    Colors.transparent,
+                  ],
+                  stops: [0, 0.35],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 64,
+              left: 20,
+              child: _SwipeBadge(
+                label: 'UNLOCK',
+                icon: Icons.favorite,
+                color: AppTheme.sageDeep,
+                opacity: _unlockVisible ? swipeProgress : 0,
+              ),
+            ),
+            Positioned(
+              top: 64,
+              right: 20,
+              child: _SwipeBadge(
+                label: 'PASS',
+                icon: Icons.close,
+                color: AppTheme.passRed,
+                opacity: _passVisible ? swipeProgress : 0,
+              ),
+            ),
+            Positioned(
+              top: 16,
+              left: 16,
+              right: 16,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _ListingInfoPill(
+                    icon: Icons.home_work_outlined,
+                    label: listing.propertyType.label,
+                  ),
+                  _ListingInfoPill(
+                    icon: Icons.people_alt_outlined,
+                    label: listing.capacity == 1
+                        ? 'Fits 1 person'
+                        : 'Fits ${listing.capacity} people',
+                  ),
                 ],
-                stops: [0, 0.28, 0.55, 1],
               ),
             ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 14,
+              child: _InfoPanel(listing: listing),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoPanel extends StatelessWidget {
+  final ListingModel listing;
+
+  const _InfoPanel({required this.listing});
+
+  @override
+  Widget build(BuildContext context) {
+    final peso = NumberFormat.decimalPattern();
+    return GlassSurface(
+      variant: GlassVariant.dense,
+      borderRadius: BorderRadius.circular(22),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '₱${peso.format(listing.monthlyRent)}',
+                        style: const TextStyle(
+                          color: AppTheme.navyDark,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                          height: 1,
+                        ),
+                      ),
+                      const TextSpan(
+                        text: ' / month',
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppTheme.sageLight.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  'Tap for details',
+                  style: TextStyle(
+                    color: AppTheme.sageDeep,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
           ),
-          Positioned(
-            top: 16,
-            left: 16,
-            right: 16,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _ListingInfoPill(
-                  icon: Icons.apartment_outlined,
-                  label: widget.listing.propertyType.label,
-                ),
-                _ListingInfoPill(
-                  icon: Icons.people_outline,
-                  label: 'FITS ${widget.listing.capacity}',
-                ),
-              ],
+          const SizedBox(height: 4),
+          Text(
+            listing.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppTheme.navyDark,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+              letterSpacing: -0.2,
             ),
           ),
-          Positioned(
-            bottom: 16,
-            left: 16,
-            right: 16,
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Icon(Icons.place_outlined,
+                  color: AppTheme.sageDeep, size: 14),
+              const SizedBox(width: 3),
+              Expanded(
+                child: Text(
+                  'Pinned near ${listing.latitude.toStringAsFixed(4)}, '
+                  '${listing.longitude.toStringAsFixed(4)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.only(top: 10),
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: Color(0x59CBD5E1)),
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+                const Row(
                   children: [
-                    Text(
-                      '₱${widget.listing.monthlyRent.toStringAsFixed(0)}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '/ month',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  widget.listing.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.place_outlined,
-                        color: AppTheme.sageLight, size: 16),
-                    const SizedBox(width: 4),
+                    Icon(Icons.auto_awesome,
+                        color: AppTheme.sageDeep, size: 14),
+                    SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        '${widget.listing.latitude.toStringAsFixed(4)}, '
-                        '${widget.listing.longitude.toStringAsFixed(4)}',
+                        'We think you will love this',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.84),
-                          fontSize: 12,
+                          color: AppTheme.navyDark,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11.5,
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                GlassSurface(
-                  borderRadius: BorderRadius.circular(18),
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                  fillOpacity: 0.78,
-                  blurSigma: 18,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.auto_awesome,
-                              color: AppTheme.sageDeep, size: 15),
-                          SizedBox(width: 7),
-                          Expanded(
-                            child: Text(
-                              'We think you will love this',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: AppTheme.navyDark,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (widget.listing.amenities.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 5,
-                          runSpacing: 5,
-                          children: widget.listing.amenities
-                              .take(3)
-                              .map((amenity) => _AmenityPill(amenity))
-                              .toList(),
-                        ),
-                      ],
-                    ],
+                if (listing.amenities.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: listing.amenities
+                        .take(3)
+                        .map((amenity) => _AmenityPill(amenity))
+                        .toList(),
                   ),
-                ),
+                ],
               ],
             ),
           ),
         ],
       ),
     );
+  }
+}
 
-    return Dismissible(
-      key: Key(widget.listing.id),
-      background: _SwipeStatusBadge(
-        label: 'UNLOCK',
-        icon: Icons.favorite,
-        color: AppTheme.sageDeep,
-        alignment: Alignment.centerLeft,
-        opacity: _swipeDirection == DismissDirection.startToEnd
-            ? _swipeProgress
-            : 0,
-      ),
-      secondaryBackground: _SwipeStatusBadge(
-        label: 'PASS',
-        icon: Icons.close,
-        color: AppTheme.passRed,
-        alignment: Alignment.centerRight,
-        opacity: _swipeDirection == DismissDirection.endToStart
-            ? _swipeProgress
-            : 0,
-      ),
-      onUpdate: (details) {
-        setState(() {
-          _swipeDirection = details.direction;
-          _swipeProgress = details.progress.clamp(0.0, 1.0).toDouble();
-        });
-      },
-      onDismissed: (direction) {
-        if (direction == DismissDirection.endToStart) {
-          widget.onPass();
-        } else {
-          widget.onLike();
-        }
-      },
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: card,
-      ),
+class _ListingPhoto extends StatelessWidget {
+  final List<String> photos;
+
+  const _ListingPhoto({required this.photos});
+
+  @override
+  Widget build(BuildContext context) {
+    if (photos.isEmpty) {
+      return const _PhotoPlaceholder();
+    }
+    return Image.network(
+      photos.first,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => const _PhotoPlaceholder(),
     );
   }
 }
 
-class _DiscoveryBackdrop extends StatelessWidget {
-  final Widget child;
-
-  const _DiscoveryBackdrop({required this.child});
+class _PhotoPlaceholder extends StatelessWidget {
+  const _PhotoPlaceholder();
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const ColoredBox(color: AppTheme.backgroundLight),
-          Positioned(
-            left: -150,
-            top: -130,
-            child: _SoftTint(color: const Color(0xFFC6E2DA)),
-          ),
-          Positioned(
-            right: -170,
-            top: 100,
-            child: _SoftTint(color: const Color(0xFFEBE0D4)),
-          ),
-          Positioned(
-            right: -130,
-            bottom: -180,
-            child: _SoftTint(color: const Color(0xFFF4D3D6)),
-          ),
-          child,
-        ],
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFD9E7E2), Color(0xFFEBE0D4)],
+        ),
       ),
-    );
-  }
-}
-
-class _SoftTint extends StatelessWidget {
-  final Color color;
-
-  const _SoftTint({required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return ImageFiltered(
-      imageFilter: ImageFilter.blur(sigmaX: 56, sigmaY: 56),
-      child: Container(
-        width: 340,
-        height: 340,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color.withValues(alpha: 0.38), color.withValues(alpha: 0)],
-          ),
+      child: Center(
+        child: Icon(
+          Icons.home_work_outlined,
+          color: Colors.white,
+          size: 42,
         ),
       ),
     );
@@ -951,22 +1004,22 @@ class _ListingInfoPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassSurface(
+      variant: GlassVariant.pill,
       borderRadius: BorderRadius.circular(20),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      blurSigma: 16,
-      fillOpacity: 0.72,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       softShadow: false,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: AppTheme.sageDeep),
-          const SizedBox(width: 5),
+          Icon(icon, size: 14, color: AppTheme.sageDeep),
+          const SizedBox(width: 6),
           Text(
             label,
             style: const TextStyle(
               color: AppTheme.navyDark,
               fontSize: 11,
               fontWeight: FontWeight.w600,
+              height: 1.2,
             ),
           ),
         ],
@@ -982,69 +1035,143 @@ class _AmenityPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassSurface(
-      borderRadius: BorderRadius.circular(14),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      blurSigma: 12,
-      fillOpacity: 0.72,
-      softShadow: false,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white),
+      ),
       child: Text(
         label,
         style: const TextStyle(
           color: AppTheme.navyDark,
-          fontSize: 10,
-          fontWeight: FontWeight.w500,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          height: 1.2,
         ),
       ),
     );
   }
 }
 
-class _SwipeStatusBadge extends StatelessWidget {
+class _SwipeBadge extends StatelessWidget {
   final String label;
   final IconData icon;
   final Color color;
-  final Alignment alignment;
   final double opacity;
 
-  const _SwipeStatusBadge({
+  const _SwipeBadge({
     required this.label,
     required this.icon,
     required this.color,
-    required this.alignment,
     required this.opacity,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.transparent,
-      alignment: alignment,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: AnimatedOpacity(
-        opacity: opacity,
-        duration: const Duration(milliseconds: 140),
+    return Opacity(
+      opacity: opacity.clamp(0, 1),
+      child: Transform.scale(
+        scale: 0.92 + (opacity.clamp(0, 1) * 0.08),
         child: GlassSurface(
+          variant: GlassVariant.dense,
           borderRadius: BorderRadius.circular(18),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          blurSigma: 16,
-          fillOpacity: 0.76,
-          borderColor: color.withValues(alpha: 0.48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          borderColor: color.withValues(alpha: 0.5),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, color: color, size: 18),
-              const SizedBox(width: 7),
+              const SizedBox(width: 8),
               Text(
                 label,
                 style: TextStyle(
                   color: color,
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HiddenListingsBanner extends StatelessWidget {
+  final int count;
+  final double budget;
+  final PropertyType? propertyType;
+  final VoidCallback onShowAll;
+
+  const _HiddenListingsBanner({
+    required this.count,
+    required this.budget,
+    required this.propertyType,
+    required this.onShowAll,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final peso = NumberFormat.decimalPattern();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: GlassSurface(
+        key: const Key('discover_hidden_banner'),
+        borderRadius: BorderRadius.circular(18),
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        borderColor: AppTheme.sageLight.withValues(alpha: 0.8),
+        child: Row(
+          children: [
+            const Icon(Icons.filter_alt_outlined,
+                size: 16, color: AppTheme.sageDeep),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text:
+                          '$count ${count == 1 ? 'listing is' : 'listings are'} '
+                          'hidden by your ',
+                    ),
+                    TextSpan(
+                      text: '₱${peso.format(budget)}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    TextSpan(
+                      text: propertyType != null
+                          ? ' budget or ${propertyType!.label} filter.'
+                          : ' budget or group size.',
+                    ),
+                  ],
+                ),
+                style: const TextStyle(
+                  color: AppTheme.navyDark,
+                  fontSize: 11.5,
+                  height: 1.35,
+                ),
+              ),
+            ),
+            TextButton(
+              key: const Key('discover_show_all'),
+              onPressed: onShowAll,
+              style: TextButton.styleFrom(
+                foregroundColor: AppTheme.sageDeep,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: const Text('Show all'),
+            ),
+          ],
         ),
       ),
     );
@@ -1056,32 +1183,11 @@ class _DiscoverEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.home_work_outlined,
-                size: 64, color: AppTheme.textSecondary),
-            const SizedBox(height: 16),
-            const Text(
-              'No places to discover yet',
-              style: TextStyle(
-                color: AppTheme.navyDark,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Places published here show up in Discover. Add your own from My Listings.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textSecondary, height: 1.4),
-            ),
-          ],
-        ),
-      ),
+    return const _DeckMessage(
+      icon: Icons.home_work_outlined,
+      title: 'No places to discover yet',
+      message: 'Places published here show up in Discover. Add your own from '
+          'My Listings.',
     );
   }
 }
@@ -1091,33 +1197,11 @@ class _OnlyMyListingsState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.home_work_outlined,
-                size: 64, color: AppTheme.textSecondary),
-            SizedBox(height: 16),
-            Text(
-              'No other places yet',
-              style: TextStyle(
-                color: AppTheme.navyDark,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Your own listings live in My Listings. Discover shows places '
-              'published by other accounts.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textSecondary, height: 1.4),
-            ),
-          ],
-        ),
-      ),
+    return const _DeckMessage(
+      icon: Icons.home_work_outlined,
+      title: 'No other places yet',
+      message: 'Your own listings live in My Listings. Discover shows places '
+          'published by other accounts.',
     );
   }
 }
@@ -1129,89 +1213,14 @@ class _DiscoverErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.cloud_off,
-                size: 64, color: AppTheme.textSecondary),
-            const SizedBox(height: 16),
-            const Text(
-              'Could not load listings',
-              style: TextStyle(
-                color: AppTheme.navyDark,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Check your connection and try again.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppTheme.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              key: const Key('discover_retry'),
-              onPressed: onRetry,
-              child: const Text('Try again'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HiddenListingsBanner extends StatelessWidget {
-  final int count;
-  final double budget;
-  final VoidCallback onShowAll;
-
-  const _HiddenListingsBanner({
-    required this.count,
-    required this.budget,
-    required this.onShowAll,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const Key('discover_hidden_banner'),
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: AppTheme.sageLight.withValues(alpha: 0.24),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppTheme.sage.withValues(alpha: 0.4),
-        ),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.filter_alt_outlined,
-              size: 20, color: AppTheme.sageDeep),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              '$count ${count == 1 ? 'listing is' : 'listings are'} hidden by '
-              'your ₱${budget.round()} budget, property type or group size.',
-              style: const TextStyle(
-                color: AppTheme.navyDark,
-                fontSize: 12.5,
-                height: 1.3,
-              ),
-            ),
-          ),
-          TextButton(
-            key: const Key('discover_show_all'),
-            onPressed: onShowAll,
-            style: TextButton.styleFrom(foregroundColor: AppTheme.sageDeep),
-            child: const Text('Show all'),
-          ),
-        ],
+    return _DeckMessage(
+      icon: Icons.cloud_off,
+      title: 'Could not load listings',
+      message: 'Check your connection and try again.',
+      action: ElevatedButton(
+        key: const Key('discover_retry'),
+        onPressed: onRetry,
+        child: const Text('Try again'),
       ),
     );
   }
@@ -1228,45 +1237,21 @@ class _NoMatchingListingsState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.tune, size: 64, color: AppTheme.textSecondary),
-            const SizedBox(height: 16),
-            const Text(
-              'No listings match your filters',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppTheme.navyDark,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              hiddenCount > 0
-                  ? '$hiddenCount ${hiddenCount == 1 ? 'place is' : 'places are'} '
-                      'available if you widen your budget, clear the property '
-                      'type or lower the group size.'
-                  : 'There are no available places right now. Check back later.',
-              textAlign: TextAlign.center,
-              style:
-                  const TextStyle(color: AppTheme.textSecondary, height: 1.4),
-            ),
-            if (hiddenCount > 0) ...[
-              const SizedBox(height: 16),
-              ElevatedButton(
-                key: const Key('discover_show_all_empty'),
-                onPressed: onShowAll,
-                child: const Text('Show all listings'),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return _DeckMessage(
+      icon: Icons.tune,
+      title: 'No listings match your filters',
+      message: hiddenCount > 0
+          ? '$hiddenCount ${hiddenCount == 1 ? 'place is' : 'places are'} '
+              'available if you widen your budget, clear the property type or '
+              'lower the group size.'
+          : 'There are no available places right now. Check back later.',
+      action: hiddenCount > 0
+          ? ElevatedButton(
+              key: const Key('discover_show_all_empty'),
+              onPressed: onShowAll,
+              child: const Text('Show all listings'),
+            )
+          : null,
     );
   }
 }
@@ -1284,48 +1269,92 @@ class _ReviewedEveryListingState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _DeckMessage(
+      icon: Icons.done_all,
+      title: "You've reviewed every listing that matches your filters.",
+      message: canShowPassed
+          ? 'You passed on some places. You can give them another look.'
+          : 'Check back later or widen your filters.',
+      action: canShowPassed
+          ? ElevatedButton(
+              key: const Key('discover_show_passed'),
+              onPressed: onShowPassed,
+              child: const Text('Show places I passed'),
+            )
+          : ElevatedButton(
+              key: const Key('discover_refresh_empty'),
+              onPressed: onRefresh,
+              child: const Text('Refresh'),
+            ),
+    );
+  }
+}
+
+/// Frosted empty state that matches the prototype's centered deck card.
+class _DeckMessage extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget? action;
+
+  const _DeckMessage({
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.done_all, size: 64, color: AppTheme.textSecondary),
-            const SizedBox(height: 16),
-            const Text(
-              "You've reviewed every listing that matches your filters.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppTheme.navyDark,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: GlassSurface(
+            borderRadius: BorderRadius.circular(28),
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppTheme.sageLight.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(icon, size: 24, color: AppTheme.sageDeep),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppTheme.navyDark,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    height: 1.3,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
+                if (action != null) ...[
+                  const SizedBox(height: 20),
+                  SizedBox(width: double.infinity, child: action!),
+                ],
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              canShowPassed
-                  ? 'You passed on some places. You can give them another look.'
-                  : 'Check back later or widen your filters.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppTheme.textSecondary,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (canShowPassed)
-              ElevatedButton(
-                key: const Key('discover_show_passed'),
-                onPressed: onShowPassed,
-                child: const Text('Show places I passed'),
-              )
-            else
-              ElevatedButton(
-                key: const Key('discover_refresh_empty'),
-                onPressed: onRefresh,
-                child: const Text('Refresh'),
-              ),
-          ],
+          ),
         ),
       ),
     );

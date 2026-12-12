@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../../core/navigation/route_names.dart';
 import '../../../core/services/photo_storage_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/glass_surface.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../auth/domain/user_model.dart';
 import '../../auth/presentation/auth_provider.dart';
 
@@ -70,26 +72,34 @@ class ProfileScreen extends ConsumerWidget {
 
     final action = await showModalBottomSheet<String>(
       context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              key: const Key('profile_photo_choose'),
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
-              onTap: () => Navigator.pop(sheetContext, 'choose'),
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.all(12),
+        child: GlassSurface(
+          variant: GlassVariant.dense,
+          borderRadius: BorderRadius.circular(28),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  key: const Key('profile_photo_choose'),
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: const Text('Choose from gallery'),
+                  onTap: () => Navigator.pop(sheetContext, 'choose'),
+                ),
+                if (user.photoUrl.isNotEmpty)
+                  ListTile(
+                    key: const Key('profile_photo_remove'),
+                    leading: const Icon(Icons.delete_outline),
+                    title: const Text('Remove photo'),
+                    onTap: () => Navigator.pop(sheetContext, 'remove'),
+                  ),
+                const SizedBox(height: 8),
+              ],
             ),
-            if (user.photoUrl.isNotEmpty)
-              ListTile(
-                key: const Key('profile_photo_remove'),
-                leading: const Icon(Icons.delete_outline),
-                title: const Text('Remove photo'),
-                onTap: () => Navigator.pop(sheetContext, 'remove'),
-              ),
-            const SizedBox(height: 8),
-          ],
+          ),
         ),
       ),
     );
@@ -174,181 +184,357 @@ class ProfileScreen extends ConsumerWidget {
     final preferences = user?.preferences;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: _ProfileAvatar(
-                user: user,
-                onTap: user == null ? null : () => _editPhoto(context, ref),
+      backgroundColor: AppTheme.backgroundLight,
+      body: AmbientBackdrop(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              const TabHeader(
+                kicker: 'Account',
+                title: 'Profile',
+                titleSize: 26,
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
               ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    user?.displayName ?? 'Swipeinn user',
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  key: const Key('profile_edit_name'),
-                  tooltip: 'Edit display name',
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  onPressed: user == null
-                      ? null
-                      : () => _editName(context, ref, user.displayName),
-                ),
-                if (user?.isOwnerVerified == true)
-                  const Icon(Icons.verified,
-                      color: AppTheme.verifiedBlue, size: 20),
-              ],
-            ),
-            Text(
-              user?.email ?? '',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textSecondary),
-            ),
-            if (user?.isOwnerVerified == true) ...[
-              const SizedBox(height: 8),
-              const Center(
-                child: Chip(
-                  avatar: Icon(Icons.workspace_premium, size: 16),
-                  label: Text('Verified owner'),
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Your preferences',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                    GlassSurface(
+                      borderRadius: BorderRadius.circular(28),
+                      padding: const EdgeInsets.all(20),
+                      child: Row(
+                        children: [
+                          _ProfileAvatar(
+                            user: user,
+                            onTap: user == null
+                                ? null
+                                : () => _editPhoto(context, ref),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        user?.displayName ?? 'Swipeinn user',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: AppTheme.navyDark,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.3,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    InkWell(
+                                      key: const Key('profile_edit_name'),
+                                      onTap: user == null
+                                          ? null
+                                          : () => _editName(
+                                                context,
+                                                ref,
+                                                user.displayName,
+                                              ),
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(4),
+                                        child: Icon(
+                                          Icons.edit_outlined,
+                                          size: 15,
+                                          color: AppTheme.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  user?.email ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                if (user?.isOwnerVerified == true) ...[
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.verifiedBlue
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: const Text(
+                                      '✓ Verified owner',
+                                      style: TextStyle(
+                                        color: AppTheme.verifiedBlue,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                        ),
-                        TextButton(
-                          key: const Key('profile_edit_prefs'),
-                          onPressed: user == null
-                              ? null
-                              : () => _editPreferences(context),
-                          child: const Text('Edit'),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                    if (preferences == null)
-                      const Text(
-                        'Not set yet.',
-                        style: TextStyle(color: AppTheme.textSecondary),
-                      )
-                    else ...[
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.home_work_outlined,
-                            color: AppTheme.navyDark),
-                        title: const Text('Property types'),
-                        subtitle: Text(
-                          preferences.propertyTypes
-                              .map((type) => type.label)
-                              .join(', '),
+                    const SizedBox(height: 14),
+                    GlassSurface(
+                      borderRadius: BorderRadius.circular(28),
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'SAVED PREFERENCES',
+                                  style: TextStyle(
+                                    color: AppTheme.navyDark,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                              if (preferences != null)
+                                const Text(
+                                  'Active',
+                                  style: TextStyle(
+                                    color: AppTheme.sageDeep,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              TextButton(
+                                key: const Key('profile_edit_prefs'),
+                                onPressed: user == null
+                                    ? null
+                                    : () => _editPreferences(context),
+                                style: TextButton.styleFrom(
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 6),
+                                  minimumSize: const Size(0, 30),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  foregroundColor: AppTheme.sageDeep,
+                                ),
+                                child: const Text('Edit'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          if (preferences == null)
+                            const Text(
+                              'Not set yet.',
+                              style: TextStyle(
+                                color: AppTheme.textSecondary,
+                                fontSize: 12,
+                              ),
+                            )
+                          else ...[
+                            _PrefRow(
+                              label: 'Preferred Type',
+                              value: preferences.propertyTypes
+                                  .map((type) => type.label)
+                                  .join(', '),
+                            ),
+                            _PrefRow(
+                              label: 'Target Budget',
+                              value: _budgetLabel(preferences),
+                            ),
+                            _PrefRow(
+                              label: 'Preferred Areas',
+                              value: preferences.areas.isEmpty
+                                  ? 'Anywhere'
+                                  : preferences.areas.join(', '),
+                            ),
+                            _PrefRow(
+                              label: 'Move-in Window',
+                              value: preferences.moveInWindow.label,
+                              last: true,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    GlassSurface(
+                      borderRadius: BorderRadius.circular(28),
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Email',
+                                      style: TextStyle(
+                                        color: AppTheme.navyDark,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Sign-in address',
+                                      style: TextStyle(
+                                        color: AppTheme.textSecondary,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _EmailVerificationStatus(
+                                verified: ref
+                                    .watch(authStateProvider)
+                                    .isEmailVerified,
+                                onVerify: user == null
+                                    ? null
+                                    : () => _sendVerificationEmail(
+                                          context,
+                                          ref,
+                                          user.email,
+                                        ),
+                              ),
+                            ],
+                          ),
+                          if ((user?.createdAt ?? 0) > 0) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.only(top: 10),
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  top: BorderSide(color: Color(0x33CBD5E1)),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.calendar_today_outlined,
+                                      size: 15, color: AppTheme.textSecondary),
+                                  const SizedBox(width: 8),
+                                  const Expanded(
+                                    child: Text(
+                                      'Member since',
+                                      style: TextStyle(
+                                        color: AppTheme.textSecondary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    DateFormat.yMMMMd().format(
+                                      DateTime.fromMillisecondsSinceEpoch(
+                                        user!.createdAt,
+                                      ),
+                                    ),
+                                    style: const TextStyle(
+                                      color: AppTheme.navyDark,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            ref.read(authStateProvider.notifier).signOut(),
+                        icon: const Icon(Icons.logout, size: 18),
+                        label: const Text('Sign Out'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.passRed,
+                          side: BorderSide(
+                            color: AppTheme.passRed.withValues(alpha: 0.3),
+                          ),
                         ),
                       ),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.payments_outlined,
-                            color: AppTheme.navyDark),
-                        title: const Text('Monthly budget'),
-                        subtitle: Text(_budgetLabel(preferences)),
-                      ),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.place_outlined,
-                            color: AppTheme.navyDark),
-                        title: const Text('Preferred areas'),
-                        subtitle: Text(
-                          preferences.areas.isEmpty
-                              ? 'Anywhere'
-                              : preferences.areas.join(', '),
-                        ),
-                      ),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.event_outlined,
-                            color: AppTheme.navyDark),
-                        title: const Text('Move-in window'),
-                        subtitle: Text(preferences.moveInWindow.label),
-                      ),
-                    ],
+                    ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.mail_outline,
-                        color: AppTheme.navyDark),
-                    title: const Text('Email'),
-                    subtitle: Text(user?.email ?? ''),
-                    trailing: _EmailVerificationStatus(
-                      verified: ref.watch(authStateProvider).isEmailVerified,
-                      onVerify: user == null
-                          ? null
-                          : () => _sendVerificationEmail(
-                                context,
-                                ref,
-                                user.email,
-                              ),
-                    ),
-                  ),
-                  if ((user?.createdAt ?? 0) > 0)
-                    ListTile(
-                      leading: const Icon(Icons.calendar_today_outlined,
-                          color: AppTheme.navyDark),
-                      title: const Text('Member since'),
-                      subtitle: Text(
-                        DateFormat.yMMMMd().format(
-                          DateTime.fromMillisecondsSinceEpoch(user!.createdAt),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            OutlinedButton(
-              onPressed: () => ref.read(authStateProvider.notifier).signOut(),
-              child: const Text('Sign Out'),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Round avatar with the camera affordance that opens the photo sheet.
+class _PrefRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool last;
+
+  const _PrefRow({
+    required this.label,
+    required this.value,
+    this.last = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      decoration: last
+          ? null
+          : const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0x33CBD5E1))),
+            ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AppTheme.textSecondary,
+                fontSize: 12,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                color: AppTheme.navyDark,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sage avatar with the camera affordance that opens the photo sheet.
 class _ProfileAvatar extends StatelessWidget {
   final UserModel? user;
   final VoidCallback? onTap;
@@ -365,38 +551,36 @@ class _ProfileAvatar extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        CircleAvatar(
-          radius: 44,
-          backgroundColor: AppTheme.primaryAmber,
-          // foregroundImage draws over the initial once the bytes arrive and
-          // silently falls back to it if the URL cannot be loaded.
-          foregroundImage: photoUrl.isEmpty ? null : NetworkImage(photoUrl),
-          onForegroundImageError: photoUrl.isEmpty ? null : (_, __) {},
-          child: Text(
-            initial,
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.navyDark,
-            ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: SizedBox(
+            width: 64,
+            height: 64,
+            child: photoUrl.isEmpty
+                ? _SageInitial(initial: initial)
+                : Image.network(
+                    photoUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        _SageInitial(initial: initial),
+                  ),
           ),
         ),
         Positioned(
-          right: -2,
-          bottom: -2,
+          right: -4,
+          bottom: -4,
           child: Material(
             color: AppTheme.navyDark,
             shape: const CircleBorder(),
-            elevation: 2,
             child: InkWell(
               key: const Key('profile_photo_button'),
               customBorder: const CircleBorder(),
               onTap: onTap,
               child: const Padding(
-                padding: EdgeInsets.all(7),
+                padding: EdgeInsets.all(6),
                 child: Icon(
                   Icons.photo_camera_outlined,
-                  size: 18,
+                  size: 15,
                   color: Colors.white,
                 ),
               ),
@@ -404,6 +588,35 @@ class _ProfileAvatar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SageInitial extends StatelessWidget {
+  final String initial;
+
+  const _SageInitial({required this.initial});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xE0A3D9C9), Color(0xD67BBDAA)],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          initial,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -421,26 +634,38 @@ class _EmailVerificationStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (verified) {
-      return const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.check_circle, size: 18, color: AppTheme.likeGreen),
-          SizedBox(width: 4),
-          Text(
-            'Verified',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.likeGreen,
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        decoration: BoxDecoration(
+          color: AppTheme.sageLight.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_circle, size: 14, color: AppTheme.sageDeep),
+            SizedBox(width: 4),
+            Text(
+              'Verified',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.sageDeep,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
 
     return TextButton(
       key: const Key('profile_verify_email'),
       onPressed: onVerify,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 30),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+      ),
       child: const Text('Verify'),
     );
   }

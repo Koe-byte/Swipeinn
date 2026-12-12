@@ -88,7 +88,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final isLoading = authState.isSubmitting;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.backgroundLight,
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -175,7 +175,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: AppTheme.navyDark,
+                              color: Colors.white,
                             ),
                           )
                         : const Text('Sign In'),

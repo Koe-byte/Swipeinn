@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/navigation/route_names.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state_view.dart';
+import '../../../core/widgets/glass_surface.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../domain/listing_model.dart';
 import 'listings_provider.dart';
@@ -44,9 +47,9 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         SnackBar(
           content: Text(
             synced
-                ? 'Liked "${listing.title}"! Sent to the owner.'
-                : 'Liked "${listing.title}" on this device. It will sync once '
-                    'the connection is back.',
+                ? 'Unlocked "${listing.title}"! Interest sent to the owner.'
+                : 'Unlocked "${listing.title}" on this device. It will sync '
+                    'once the connection is back.',
           ),
           duration: const Duration(seconds: 1),
           backgroundColor: AppTheme.navyDark,
@@ -125,43 +128,50 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     final currentUid = ref.watch(authStateProvider).user?.uid;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Listing details')),
-      body: listingAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => EmptyStateView(
-          icon: Icons.cloud_off,
-          title: 'Could not load this listing',
-          message: '$error',
-          action: FilledButton(
-            onPressed: () => ref.invalidate(listingProvider(widget.listingId)),
-            child: const Text('Try again'),
+      backgroundColor: AppTheme.backgroundLight,
+      appBar: AppBar(
+        title: const Text('Listing details'),
+        backgroundColor: Colors.transparent,
+      ),
+      body: AmbientBackdrop(
+        child: listingAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => EmptyStateView(
+            icon: Icons.cloud_off,
+            title: 'Could not load this listing',
+            message: '$error',
+            action: ElevatedButton(
+              onPressed: () =>
+                  ref.invalidate(listingProvider(widget.listingId)),
+              child: const Text('Try again'),
+            ),
           ),
-        ),
-        data: (listing) {
-          if (listing == null) {
-            return EmptyStateView(
-              icon: Icons.home_work_outlined,
-              title: 'Listing unavailable',
-              message: 'It may have been removed by its owner or is no longer '
-                  'shared.',
-              action: FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Go back'),
-              ),
-            );
-          }
+          data: (listing) {
+            if (listing == null) {
+              return EmptyStateView(
+                icon: Icons.home_work_outlined,
+                title: 'Listing unavailable',
+                message: 'It may have been removed by its owner or is no '
+                    'longer shared.',
+                action: ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Go back'),
+                ),
+              );
+            }
 
-          final isOwner = listing.isOwnedBy(currentUid);
-          return _ListingBody(
-            listing: listing,
-            isOwner: isOwner,
-            isSendingInterest: _sendingInterest,
-            onSendInterest: () => _sendInterest(listing),
-            onEdit: () => _openEditor(listing),
-            onReviewQueue: () => _openReviewQueue(listing),
-            onDelete: () => _deleteListing(listing),
-          );
-        },
+            final isOwner = listing.isOwnedBy(currentUid);
+            return _ListingBody(
+              listing: listing,
+              isOwner: isOwner,
+              isSendingInterest: _sendingInterest,
+              onSendInterest: () => _sendInterest(listing),
+              onEdit: () => _openEditor(listing),
+              onReviewQueue: () => _openReviewQueue(listing),
+              onDelete: () => _deleteListing(listing),
+            );
+          },
+        ),
       ),
     );
   }
@@ -186,151 +196,250 @@ class _ListingBody extends StatelessWidget {
     required this.onDelete,
   });
 
-  Color get _statusColor {
-    switch (listing.status) {
-      case ListingStatus.available:
-        return AppTheme.likeGreen;
-      case ListingStatus.reserved:
-        return Colors.orange;
-      case ListingStatus.full:
-        return AppTheme.textSecondary;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final peso = NumberFormat.decimalPattern();
+
     return Column(
       children: [
         Expanded(
           child: ListView(
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             children: [
-              _PhotoGallery(photos: listing.photos),
-              Padding(
-                padding: const EdgeInsets.all(20),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: _PhotoGallery(photos: listing.photos),
+              ),
+              const SizedBox(height: 14),
+              GlassSurface(
+                borderRadius: BorderRadius.circular(24),
+                padding: const EdgeInsets.all(18),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '₱${peso.format(listing.monthlyRent)}',
+                            style: const TextStyle(
+                              color: AppTheme.navyDark,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                          const TextSpan(
+                            text: ' / month',
+                            style: TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 2),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Text(
                             listing.title,
                             style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.navyDark,
+                              height: 1.3,
+                              letterSpacing: -0.2,
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
+                        SoftBadge(
+                          label: listing.propertyType.label,
+                          color: AppTheme.sageDeep,
+                          background:
+                              AppTheme.sageLight.withValues(alpha: 0.35),
+                        ),
+                        const SizedBox(width: 6),
+                        SoftBadge(
+                          label: listing.capacity == 1
+                              ? 'Fits 1'
+                              : 'Fits ${listing.capacity}',
+                          color: AppTheme.navyDark,
+                          background: Colors.white.withValues(alpha: 0.8),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            color: AppTheme.sageDeep,
+                            shape: BoxShape.circle,
                           ),
-                          decoration: BoxDecoration(
-                            color: _statusColor,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
                           child: Text(
-                            listing.status.name.toUpperCase(),
+                            '${listing.propertyType.label} • '
+                            '${listing.capacity == 1 ? 'Fits 1 person' : 'Fits ${listing.capacity} people'} • '
+                            '${listing.latitude.toStringAsFixed(4)}, '
+                            '${listing.longitude.toStringAsFixed(4)}',
                             style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '₱${listing.monthlyRent.toStringAsFixed(0)} / month • '
-                      '${listing.propertyType.label}',
-                      style: const TextStyle(
-                        color: AppTheme.primaryDarkAmber,
-                        fontSize: 17,
+                    const SizedBox(height: 16),
+                    GlassSurface(
+                      borderRadius: BorderRadius.circular(16),
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: AppTheme.sageLight.withValues(alpha: 0.5),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.home_work_outlined,
+                              size: 18,
+                              color: AppTheme.sageDeep,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Swipeinn host',
+                                  style: TextStyle(
+                                    color: AppTheme.navyDark,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                SizedBox(height: 1),
+                                Text(
+                                  '✓ Verified host',
+                                  style: TextStyle(
+                                    color: AppTheme.verifiedBlue,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Text(
+                            'Replies ~15m',
+                            style: TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              GlassSurface(
+                borderRadius: BorderRadius.circular(24),
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'About this place',
+                      style: TextStyle(
+                        color: AppTheme.navyDark,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const Icon(Icons.people_alt_outlined,
-                            size: 18, color: AppTheme.textSecondary),
-                        const SizedBox(width: 6),
-                        Text(
-                          listing.capacity == 1
-                              ? 'Fits 1 person'
-                              : 'Fits ${listing.capacity} people',
-                          style: const TextStyle(
-                            color: AppTheme.textSecondary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 32),
-                    const _SectionTitle('About this place'),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
                       listing.description.trim().isEmpty
                           ? 'No description provided.'
                           : listing.description,
                       style: const TextStyle(
-                        color: AppTheme.textPrimary,
-                        height: 1.5,
+                        color: AppTheme.textSecondary,
+                        fontSize: 12,
+                        height: 1.6,
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    const _SectionTitle('Amenities'),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Included Amenities',
+                      style: TextStyle(
+                        color: AppTheme.navyDark,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     if (listing.amenities.isEmpty)
                       const Text(
                         'No amenities listed.',
-                        style: TextStyle(color: AppTheme.textSecondary),
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                        ),
                       )
                     else
                       Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: 6,
+                        runSpacing: 6,
                         children: listing.amenities
                             .map(
-                              (amenity) => Chip(
-                                label: Text(amenity),
-                                backgroundColor: Colors.amber.shade50,
+                              (amenity) => Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.8),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Colors.white),
+                                ),
+                                child: Text(
+                                  amenity,
+                                  style: const TextStyle(
+                                    color: AppTheme.navyDark,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             )
                             .toList(),
                       ),
-                    const SizedBox(height: 24),
-                    const _SectionTitle('Location'),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const Icon(Icons.place_outlined,
-                            color: AppTheme.navyDark, size: 20),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Pinned near '
-                            '${listing.latitude.toStringAsFixed(4)}, '
-                            '${listing.longitude.toStringAsFixed(4)}',
-                            style:
-                                const TextStyle(color: AppTheme.textSecondary),
-                          ),
-                        ),
-                      ],
-                    ),
                     if (isOwner) ...[
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: AppTheme.primaryAmber.withOpacity(0.18),
-                          borderRadius: BorderRadius.circular(14),
+                          color: AppTheme.sageLight.withValues(alpha: 0.24),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppTheme.sageLight.withValues(alpha: 0.7),
+                          ),
                         ),
                         child: const Text(
                           'This is your listing. Interest from other accounts '
@@ -338,6 +447,8 @@ class _ListingBody extends StatelessWidget {
                           style: TextStyle(
                             color: AppTheme.navyDark,
                             fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            height: 1.45,
                           ),
                         ),
                       ),
@@ -361,8 +472,8 @@ class _ListingBody extends StatelessWidget {
   }
 }
 
-/// Pinned primary actions. Keeping them out of the scrolling list means the
-/// owner's edit/delete and the visitor's interest button are always reachable.
+/// Pinned primary actions floating over the backdrop like the prototype's
+/// bottom glass bars.
 class _ActionBar extends StatelessWidget {
   final bool isOwner;
   final bool isSendingInterest;
@@ -382,101 +493,122 @@ class _ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 12,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-        child: isOwner
-            ? Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: onReviewQueue,
-                      icon: const Icon(Icons.people_alt, size: 18),
-                      label: const Text('Review Queue'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    key: const Key('listing_edit'),
-                    tooltip: 'Edit listing',
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_outlined),
-                  ),
-                  IconButton(
-                    key: const Key('listing_delete'),
-                    tooltip: 'Delete listing',
-                    onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline,
-                        color: AppTheme.passRed),
-                  ),
-                ],
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      key: const Key('listing_interest'),
-                      onPressed: isSendingInterest ? null : onSendInterest,
-                      icon: isSendingInterest
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppTheme.navyDark,
-                              ),
-                            )
-                          : const Icon(Icons.favorite, size: 20),
-                      label: Text(
-                        isSendingInterest
-                            ? 'Sending interest...'
-                            : "I'm interested",
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: GlassSurface(
+          variant: GlassVariant.dense,
+          borderRadius: BorderRadius.circular(24),
+          padding: const EdgeInsets.all(10),
+          child: isOwner
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 46,
+                        child: ElevatedButton.icon(
+                          key: const Key('listing_review'),
+                          onPressed: onReviewQueue,
+                          icon: const Icon(Icons.people_alt_outlined, size: 18),
+                          label: const Text('Review Queue'),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Interest is private. A chat opens only if the owner '
-                    'approves.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 12,
+                    const SizedBox(width: 8),
+                    _RoundAction(
+                      actionKey: const Key('listing_edit'),
+                      tooltip: 'Edit listing',
+                      icon: Icons.edit_outlined,
+                      onPressed: onEdit,
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 8),
+                    _RoundAction(
+                      actionKey: const Key('listing_delete'),
+                      tooltip: 'Delete listing',
+                      icon: Icons.delete_outline,
+                      color: AppTheme.passRed,
+                      onPressed: onDelete,
+                    ),
+                  ],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton.icon(
+                        key: const Key('listing_interest'),
+                        onPressed: isSendingInterest ? null : onSendInterest,
+                        icon: isSendingInterest
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.favorite, size: 18),
+                        label: Text(
+                          isSendingInterest
+                              ? 'Sending interest...'
+                              : 'Express Interest (Unlock)',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Interest is private. A chat opens only if the owner '
+                      'approves.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  final String text;
+class _RoundAction extends StatelessWidget {
+  final Key actionKey;
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onPressed;
 
-  const _SectionTitle(this.text);
+  const _RoundAction({
+    required this.actionKey,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.color = AppTheme.navyDark,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.bold,
-        color: AppTheme.navyDark,
+    return Tooltip(
+      message: tooltip,
+      child: GlassSurface(
+        variant: GlassVariant.pill,
+        borderRadius: BorderRadius.circular(16),
+        softShadow: false,
+        child: InkWell(
+          key: actionKey,
+          borderRadius: BorderRadius.circular(16),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 46,
+            height: 46,
+            child: Icon(icon, size: 20, color: color),
+          ),
+        ),
       ),
     );
   }
@@ -510,11 +642,11 @@ class _PhotoGalleryState extends State<_PhotoGallery> {
   Widget build(BuildContext context) {
     final photos = widget.photos;
     if (photos.isEmpty) {
-      return const SizedBox(height: 220, child: _PhotoPlaceholder());
+      return const SizedBox(height: 224, child: _PhotoPlaceholder());
     }
     if (photos.length == 1) {
       return SizedBox(
-        height: 220,
+        height: 224,
         width: double.infinity,
         child: Image.network(
           photos.first,
@@ -526,7 +658,7 @@ class _PhotoGalleryState extends State<_PhotoGallery> {
     }
 
     return SizedBox(
-      height: 220,
+      height: 224,
       width: double.infinity,
       child: Stack(
         fit: StackFit.expand,
@@ -545,18 +677,17 @@ class _PhotoGalleryState extends State<_PhotoGallery> {
           Positioned(
             top: 12,
             right: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.circular(20),
-              ),
+            child: GlassSurface(
+              variant: GlassVariant.pill,
+              borderRadius: BorderRadius.circular(999),
+              softShadow: false,
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               child: Text(
                 '${_index + 1}/${photos.length}',
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: AppTheme.navyDark,
                   fontSize: 11,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -576,8 +707,8 @@ class _PhotoGalleryState extends State<_PhotoGallery> {
                     height: 6,
                     decoration: BoxDecoration(
                       color: index == _index
-                          ? AppTheme.primaryAmber
-                          : Colors.white70,
+                          ? AppTheme.sageDeep
+                          : Colors.white.withValues(alpha: 0.7),
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -595,18 +726,23 @@ class _PhotoPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.grey.shade200,
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFD9E7E2), Color(0xFFEBE0D4)],
+        ),
+      ),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.home_work_outlined,
-                size: 48, color: Colors.grey.shade500),
-            const SizedBox(height: 8),
-            const Text(
+            Icon(Icons.home_work_outlined, size: 42, color: Colors.white),
+            SizedBox(height: 8),
+            Text(
               'No photo added',
-              style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+              style: TextStyle(color: Colors.white, fontSize: 12),
             ),
           ],
         ),

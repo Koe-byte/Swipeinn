@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/services/photo_storage_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../domain/listing_model.dart';
 import 'listings_provider.dart';
@@ -99,7 +100,8 @@ class _ListingEditorScreenState extends ConsumerState<ListingEditorScreen> {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('${file.name} is larger than 5 MB and was skipped.'),
+              content:
+                  Text('${file.name} is larger than 5 MB and was skipped.'),
             ),
           );
           continue;
@@ -239,198 +241,203 @@ class _ListingEditorScreenState extends ConsumerState<ListingEditorScreen> {
           widget.isEditing ? 'Edit listing' : 'Publish New Listing Card',
         ),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            TextFormField(
-              key: const Key('listing_title'),
-              controller: _titleController,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: 'Listing Title',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+      body: AmbientBackdrop(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              TextFormField(
+                key: const Key('listing_title'),
+                controller: _titleController,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: 'Listing Title',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Give the listing a title.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('listing_description'),
+                controller: _descriptionController,
+                textCapitalization: TextCapitalization.sentences,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: 'Description',
+                  hintText: 'What makes this place worth a look?',
+                  alignLabelWithHint: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
               ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Give the listing a title.';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              key: const Key('listing_description'),
-              controller: _descriptionController,
-              textCapitalization: TextCapitalization.sentences,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: 'Description',
-                hintText: 'What makes this place worth a look?',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('listing_rent'),
+                controller: _rentController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Monthly Rent (₱)',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
+                validator: (value) {
+                  final rent = double.tryParse(value?.trim() ?? '');
+                  if (rent == null || rent <= 0) {
+                    return 'Enter a monthly rent above zero.';
+                  }
+                  return null;
+                },
               ),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              key: const Key('listing_rent'),
-              controller: _rentController,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: 'Monthly Rent (₱)',
-                border: OutlineInputBorder(
+              const SizedBox(height: 20),
+              const _FieldLabel('Property type'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: PropertyType.values.map((type) {
+                  return ChoiceChip(
+                    label: Text(type.label),
+                    selected: _propertyType == type,
+                    onSelected: (_) => setState(() => _propertyType = type),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 20),
+              const _FieldLabel('Accommodates'),
+              const SizedBox(height: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.8),
                   borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.95),
+                  ),
                 ),
-              ),
-              validator: (value) {
-                final rent = double.tryParse(value?.trim() ?? '');
-                if (rent == null || rent <= 0) {
-                  return 'Enter a monthly rent above zero.';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 20),
-            const _FieldLabel('Property type'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: PropertyType.values.map((type) {
-                return ChoiceChip(
-                  label: Text(type.label),
-                  selected: _propertyType == type,
-                  onSelected: (_) => setState(() => _propertyType = type),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 20),
-            const _FieldLabel('Accommodates'),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.people_alt_outlined,
-                      size: 20, color: AppTheme.navyDark),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _capacity == 1
-                          ? 'Good for 1 person'
-                          : 'Good for $_capacity people',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  IconButton(
-                    key: const Key('listing_capacity_minus'),
-                    tooltip: 'Fewer people',
-                    onPressed: _capacity > 1
-                        ? () => setState(() => _capacity--)
-                        : null,
-                    icon: const Icon(Icons.remove_circle_outline),
-                  ),
-                  IconButton(
-                    key: const Key('listing_capacity_plus'),
-                    tooltip: 'More people',
-                    onPressed: _capacity < 20
-                        ? () => setState(() => _capacity++)
-                        : null,
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            const _FieldLabel('Amenities'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: listingAmenityOptions.map((amenity) {
-                final selected = _amenities.contains(amenity);
-                return FilterChip(
-                  label: Text(amenity),
-                  selected: selected,
-                  onSelected: (value) {
-                    setState(() {
-                      if (value) {
-                        _amenities.add(amenity);
-                      } else {
-                        _amenities.remove(amenity);
-                      }
-                    });
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 20),
-            const _FieldLabel('Availability'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: ListingStatus.values.map((status) {
-                return ChoiceChip(
-                  label: Text(
-                    status == ListingStatus.full
-                        ? 'Full / hidden'
-                        : status.name,
-                  ),
-                  selected: _status == status,
-                  onSelected: (_) => setState(() => _status = status),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 24),
-            const _FieldLabel('Photos'),
-            const SizedBox(height: 4),
-            Text(
-              'Up to $_maxPhotos photos, 5 MB each. The first one becomes the '
-              'card image.',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppTheme.textSecondary,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 96,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (var index = 0; index < _photos.length; index++)
-                    _PhotoTile(
-                      key: ValueKey('photo_existing_$index'),
-                      image: NetworkImage(_photos[index]),
-                      onRemove: () => setState(() {
-                        _removedPhotoUrls.add(_photos.removeAt(index));
-                      }),
-                    ),
-                  for (var index = 0; index < _pickedPhotos.length; index++)
-                    _PhotoTile(
-                      key: ValueKey('photo_picked_$index'),
-                      image: MemoryImage(_pickedPhotos[index].bytes),
-                      onRemove: () => setState(
-                        () => _pickedPhotos.removeAt(index),
+                child: Row(
+                  children: [
+                    const Icon(Icons.people_alt_outlined,
+                        size: 20, color: AppTheme.navyDark),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _capacity == 1
+                            ? 'Good for 1 person'
+                            : 'Good for $_capacity people',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
-                  if (_photos.length + _pickedPhotos.length < _maxPhotos)
-                    _AddPhotoTile(onTap: _saving ? null : _pickPhotos),
-                ],
+                    IconButton(
+                      key: const Key('listing_capacity_minus'),
+                      tooltip: 'Fewer people',
+                      onPressed: _capacity > 1
+                          ? () => setState(() => _capacity--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    IconButton(
+                      key: const Key('listing_capacity_plus'),
+                      tooltip: 'More people',
+                      onPressed: _capacity < 20
+                          ? () => setState(() => _capacity++)
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 20),
+              const _FieldLabel('Amenities'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: listingAmenityOptions.map((amenity) {
+                  final selected = _amenities.contains(amenity);
+                  return FilterChip(
+                    label: Text(amenity),
+                    selected: selected,
+                    onSelected: (value) {
+                      setState(() {
+                        if (value) {
+                          _amenities.add(amenity);
+                        } else {
+                          _amenities.remove(amenity);
+                        }
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 20),
+              const _FieldLabel('Availability'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: ListingStatus.values.map((status) {
+                  return ChoiceChip(
+                    label: Text(
+                      status == ListingStatus.full
+                          ? 'Full / hidden'
+                          : status.name,
+                    ),
+                    selected: _status == status,
+                    onSelected: (_) => setState(() => _status = status),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 24),
+              const _FieldLabel('Photos'),
+              const SizedBox(height: 4),
+              Text(
+                'Up to $_maxPhotos photos, 5 MB each. The first one becomes the '
+                'card image.',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 96,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (var index = 0; index < _photos.length; index++)
+                      _PhotoTile(
+                        key: ValueKey('photo_existing_$index'),
+                        image: NetworkImage(_photos[index]),
+                        onRemove: () => setState(() {
+                          _removedPhotoUrls.add(_photos.removeAt(index));
+                        }),
+                      ),
+                    for (var index = 0; index < _pickedPhotos.length; index++)
+                      _PhotoTile(
+                        key: ValueKey('photo_picked_$index'),
+                        image: MemoryImage(_pickedPhotos[index].bytes),
+                        onRemove: () => setState(
+                          () => _pickedPhotos.removeAt(index),
+                        ),
+                      ),
+                    if (_photos.length + _pickedPhotos.length < _maxPhotos)
+                      _AddPhotoTile(onTap: _saving ? null : _pickPhotos),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: SafeArea(
@@ -444,7 +451,7 @@ class _ListingEditorScreenState extends ConsumerState<ListingEditorScreen> {
                   height: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppTheme.navyDark,
+                    color: Colors.white,
                   ),
                 )
               : Text(

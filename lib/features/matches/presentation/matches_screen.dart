@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../domain/match_model.dart';
-import 'matches_provider.dart';
+
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/glass_surface.dart';
+import '../../../core/widgets/ui_kit.dart';
+import '../../auth/presentation/auth_provider.dart';
+import '../domain/match_model.dart';
 import 'chat_screen.dart';
+import 'matches_provider.dart';
 
 class MatchesScreen extends ConsumerWidget {
   const MatchesScreen({Key? key}) : super(key: key);
@@ -11,112 +15,119 @@ class MatchesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final matchesAsync = ref.watch(matchesProvider);
+    final currentUid = ref.watch(authStateProvider).user?.uid;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Matched Connections'),
-      ),
-      body: matchesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Text(
-              'Could not load your matches: $error',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textSecondary),
-            ),
-          ),
-        ),
-        data: (matches) {
-          final activeMatches = matches
-              .where((m) => m.status == MatchStatus.active && !m.isExpired)
-              .toList();
-          final closedMatches = matches
-              .where((m) => m.isExpired || m.status == MatchStatus.expired)
-              .toList();
+    final Widget body;
+    if (matchesAsync.isLoading && !matchesAsync.hasValue) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (matchesAsync.hasError && !matchesAsync.hasValue) {
+      body = GlassMessageCard(
+        icon: Icons.cloud_off,
+        title: 'Could not load your matches',
+        message: '${matchesAsync.error}',
+      );
+    } else {
+      final matches = matchesAsync.valueOrNull ?? const <MatchModel>[];
+      final activeMatches = matches
+          .where((m) => m.status == MatchStatus.active && !m.isExpired)
+          .toList();
+      final closedMatches = matches
+          .where((m) => m.isExpired || m.status != MatchStatus.active)
+          .toList();
 
-          if (matches.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    Icon(Icons.favorite_border,
-                        size: 64, color: AppTheme.textSecondary),
-                    SizedBox(height: 16),
-                    Text(
-                      'No matches yet',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      if (matches.isEmpty) {
+        body = const _MatchesEmptyState();
+      } else {
+        body = ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          children: [
+            for (var i = 0; i < activeMatches.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              _MatchCard(
+                match: activeMatches[i],
+                currentUid: currentUid,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ChatScreen(
+                        match: activeMatches[i],
+                        listingTitle: activeMatches[i].displayTitle,
+                      ),
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      'When you like a place and the owner approves, your chat opens here.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppTheme.textSecondary),
-                    ),
-                  ],
+                  );
+                },
+              ),
+            ],
+            if (closedMatches.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              const Text(
+                'CLOSED',
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.1,
                 ),
               ),
-            );
-          }
-
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (activeMatches.isNotEmpty) ...[
-                const Text(
-                  'Active Chats',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.navyDark),
-                ),
-                const SizedBox(height: 8),
-                ...activeMatches.map((m) {
-                  return _MatchCard(
-                    match: m,
-                    listingTitle: m.displayTitle,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ChatScreen(
-                              match: m, listingTitle: m.displayTitle),
+              const SizedBox(height: 8),
+              ...closedMatches.map(
+                (m) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: GlassSurface(
+                    borderRadius: BorderRadius.circular(20),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.timer_off_outlined,
+                            size: 18, color: AppTheme.textSecondary),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            m.displayTitle,
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      );
-                    },
-                  );
-                }),
-              ],
-              if (closedMatches.isNotEmpty) ...[
-                const SizedBox(height: 20),
-                const Text(
-                  'Closed Matches',
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textSecondary),
+                        const Text(
+                          'Closed',
+                          style: TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 8),
-                ...closedMatches.map((m) {
-                  return ListTile(
-                    tileColor: Colors.grey.shade100,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    leading: const Icon(Icons.timer_off_outlined,
-                        color: Colors.grey),
-                    title: Text(m.displayTitle,
-                        style: const TextStyle(color: Colors.grey)),
-                    subtitle: const Text('This match is closed'),
-                  );
-                }),
-              ],
+              ),
             ],
-          );
-        },
+          ],
+        );
+      }
+    }
+
+    return Scaffold(
+      backgroundColor: AppTheme.backgroundLight,
+      body: AmbientBackdrop(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              const TabHeader(
+                kicker: '24h Connections',
+                title: 'Matches',
+                titleSize: 26,
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
+              ),
+              Expanded(child: body),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -124,98 +135,145 @@ class MatchesScreen extends ConsumerWidget {
 
 class _MatchCard extends StatelessWidget {
   final MatchModel match;
-  final String listingTitle;
+  final String? currentUid;
   final VoidCallback onTap;
 
   const _MatchCard({
     required this.match,
-    required this.listingTitle,
+    required this.currentUid,
     required this.onTap,
   });
 
+  String get _preview {
+    if (match.messagesCount == 0) return 'Waiting for the first message';
+    if (match.lastMessage.trim().isEmpty) return 'Chat opened';
+    return match.lastMessage;
+  }
+
+  String get _remainingLabel {
+    final remaining = match.remainingTime;
+    if (remaining == Duration.zero) return 'Chat open';
+    final hours = remaining.inHours;
+    final minutes = remaining.inMinutes % 60;
+    return '${hours}h ${minutes}m left';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final preview = match.messagesCount == 0
-        ? 'Waiting for the first message'
-        : (match.lastMessage.trim().isEmpty
-            ? 'Chat opened'
-            : match.lastMessage);
+    final isRequester = currentUid == match.requesterUid;
+    final role = isRequester ? 'Owner' : 'Renter';
+    final initial = match.displayTitle.isNotEmpty
+        ? match.displayTitle[0].toUpperCase()
+        : 'M';
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: Stack(
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: GlassSurface(
+        borderRadius: BorderRadius.circular(24),
+        padding: const EdgeInsets.all(16),
+        child: Row(
           children: [
-            CircleAvatar(
-              radius: 26,
-              backgroundColor: AppTheme.primaryAmber,
-              child: const Icon(Icons.home, color: AppTheme.navyDark),
-            ),
-            if (match.messagesCount == 0)
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: const BoxDecoration(
-                    color: Colors.red,
-                    shape: BoxShape.circle,
-                  ),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppTheme.sageLight.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                initial,
+                style: const TextStyle(
+                  color: AppTheme.sageDeep,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-          ],
-        ),
-        title: Text(listingTitle,
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Icon(
-                  match.messagesCount == 0
-                      ? Icons.mark_chat_unread_outlined
-                      : Icons.chat_bubble_outline,
-                  size: 14,
-                  color: AppTheme.primaryDarkAmber,
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    preview,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          match.displayTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.navyDark,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppTheme.sageLight.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          _remainingLabel,
+                          style: const TextStyle(
+                            color: AppTheme.sageDeep,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$role • ${isRequester ? 'Direct with owner' : 'Direct with renter'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: const TextStyle(
+                      color: AppTheme.navyDark,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: match.messagesCount == 0
-                          ? AppTheme.primaryDarkAmber
-                          : AppTheme.likeGreen,
                     ),
                   ),
-                ),
-              ],
-            ),
-            if (match.viewingStatus == ViewingStatus.proposed)
-              const Padding(
-                padding: EdgeInsets.only(top: 4.0),
-                child: Text(
-                  '📅 In-Person Inspection Requested',
-                  style: TextStyle(
+                  const SizedBox(height: 4),
+                  Text(
+                    match.viewingStatus == ViewingStatus.proposed
+                        ? '📅 Viewing proposal pending'
+                        : _preview,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppTheme.textSecondary,
                       fontSize: 12,
-                      color: AppTheme.navyDark,
-                      fontWeight: FontWeight.bold),
-                ),
+                    ),
+                  ),
+                ],
               ),
+            ),
           ],
         ),
-        trailing: const Icon(Icons.chevron_right),
       ),
+    );
+  }
+}
+
+class _MatchesEmptyState extends StatelessWidget {
+  const _MatchesEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return const GlassMessageCard(
+      icon: Icons.favorite_border,
+      title: 'No matches yet',
+      message: 'When you like a place and the owner approves, your chat opens '
+          'here.',
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import 'auth_provider.dart';
 import 'auth_ui.dart';
 import 'sign_in_screen.dart';
@@ -57,95 +58,98 @@ class _AuthLandingScreenState extends ConsumerState<AuthLandingScreen> {
     final error = ref.watch(authStateProvider).errorMessage;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryAmber,
-                        borderRadius: BorderRadius.circular(26),
+      backgroundColor: AppTheme.backgroundLight,
+      body: AmbientBackdrop(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 88,
+                        height: 88,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [AppTheme.sageLight, AppTheme.sage],
+                          ),
+                          borderRadius: BorderRadius.circular(26),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppTheme.sageDeep.withValues(alpha: 0.25),
+                              blurRadius: 24,
+                              spreadRadius: -6,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.home_work_rounded,
+                          size: 52,
+                          color: Colors.white,
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.home_work_rounded,
-                        size: 52,
+                    ),
+                    const SizedBox(height: 22),
+                    const Text(
+                      'SWIPEINN',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
                         color: AppTheme.navyDark,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 22),
-                  const Text(
-                    'SWIPEINN',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                      color: AppTheme.navyDark,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Rentals, matched both ways.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: AppTheme.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 36),
-                  const _LandingFeature(
-                    icon: Icons.style_rounded,
-                    title: 'Swipe to discover',
-                    subtitle:
-                        'Browse rooms, bedspaces, and whole units on one map of listings.',
-                  ),
-                  const SizedBox(height: 16),
-                  const _LandingFeature(
-                    icon: Icons.handshake_rounded,
-                    title: 'Match both ways',
-                    subtitle:
-                        'A chat opens only after the owner approves your interest.',
-                  ),
-                  const SizedBox(height: 16),
-                  const _LandingFeature(
-                    icon: Icons.chat_bubble_rounded,
-                    title: 'Chat and book a viewing',
-                    subtitle: 'Agree on a schedule without leaving the app.',
-                  ),
-                  const SizedBox(height: 40),
-                  if (error != null) AuthErrorBanner(message: error),
-                  ElevatedButton(
-                    onPressed: () => _open(_AuthView.signUp),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: const Text('Create an account'),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () => _open(_AuthView.signIn),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      side: BorderSide(color: Colors.grey.shade300, width: 1.5),
-                      foregroundColor: AppTheme.navyDark,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Rentals, matched both ways.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: AppTheme.textSecondary,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    child: const Text('I already have an account'),
-                  ),
-                ],
+                    const SizedBox(height: 36),
+                    const _LandingFeature(
+                      icon: Icons.style_rounded,
+                      title: 'Swipe to discover',
+                      subtitle:
+                          'Browse rooms, bedspaces, and whole units on one map of listings.',
+                    ),
+                    const SizedBox(height: 16),
+                    const _LandingFeature(
+                      icon: Icons.handshake_rounded,
+                      title: 'Match both ways',
+                      subtitle:
+                          'A chat opens only after the owner approves your interest.',
+                    ),
+                    const SizedBox(height: 16),
+                    const _LandingFeature(
+                      icon: Icons.chat_bubble_rounded,
+                      title: 'Chat and book a viewing',
+                      subtitle: 'Agree on a schedule without leaving the app.',
+                    ),
+                    const SizedBox(height: 40),
+                    if (error != null) AuthErrorBanner(message: error),
+                    PrimaryButton(
+                      label: 'Create an account',
+                      onPressed: () => _open(_AuthView.signUp),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => _open(_AuthView.signIn),
+                      child: const Text('I already have an account'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -175,10 +179,10 @@ class _LandingFeature extends StatelessWidget {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: AppTheme.primaryAmber.withOpacity(0.18),
+            color: AppTheme.sageLight.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(icon, color: AppTheme.navyDark, size: 24),
+          child: Icon(icon, color: AppTheme.sageDeep, size: 24),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -217,7 +221,7 @@ class AuthSplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppTheme.backgroundLight,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -246,13 +250,17 @@ class _SplashLogo extends StatelessWidget {
       width: 80,
       height: 80,
       decoration: BoxDecoration(
-        color: AppTheme.primaryAmber,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppTheme.sageLight, AppTheme.sage],
+        ),
         borderRadius: BorderRadius.circular(24),
       ),
       child: const Icon(
         Icons.home_work_rounded,
         size: 46,
-        color: AppTheme.navyDark,
+        color: Colors.white,
       ),
     );
   }

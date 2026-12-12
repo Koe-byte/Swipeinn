@@ -302,7 +302,7 @@ void main() {
     await tester.tap(find.text('Profile'));
     await tester.pump();
 
-    expect(find.text('Verified owner'), findsOneWidget);
+    expect(find.textContaining('Verified owner'), findsOneWidget);
     expect(find.text('Studio'), findsOneWidget);
     expect(find.text('₱5,000 – ₱12,000 / month'), findsOneWidget);
     expect(find.text('Lahug'), findsOneWidget);
@@ -323,7 +323,7 @@ void main() {
     await _advance(tester);
     expect(find.text('No listings published yet.'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.add_circle));
+    await tester.tap(find.byKey(const Key('open_listing_editor')));
     await _advance(tester);
     expect(find.text('Publish New Listing Card'), findsOneWidget);
 
@@ -339,7 +339,7 @@ void main() {
     expect(find.text('Publish New Listing Card'), findsNothing);
     expect(find.text('No listings published yet.'), findsNothing);
     expect(find.text('Lahug Studio'), findsOneWidget);
-    expect(find.textContaining('6500'), findsWidgets);
+    expect(find.textContaining('6,500'), findsWidgets);
     expect(listings.listings.values.single.ownerUid, 'uid-1');
 
     await tester.tap(find.text('Discover'));
@@ -366,7 +366,9 @@ void main() {
     await _advance(tester);
 
     expect(find.text('Lahug Studio'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.favorite));
+    final card = find.byKey(const Key('listing-2'));
+    await tester.drag(card, Offset(tester.getSize(card).width * 0.8, 0));
+    await _advance(tester);
     await _advance(tester);
 
     final like = listings.likes['listing-2']?['uid-1'];
@@ -389,7 +391,11 @@ void main() {
     await _advance(tester);
 
     expect(find.text('Lahug Studio'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('discover_like')));
+    final firstCard = find.byKey(const Key('listing-2'));
+    await tester.drag(
+      firstCard,
+      Offset(tester.getSize(firstCard).width * 0.8, 0),
+    );
     await _advance(tester);
 
     expect(find.text('Lahug Studio'), findsNothing);
@@ -418,7 +424,12 @@ void main() {
     await _advance(tester);
 
     expect(find.text('Lahug Studio'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('discover_pass')));
+    final card = find.byKey(const Key('listing-2'));
+    await tester.drag(
+      card,
+      Offset(-tester.getSize(card).width * 0.8, 0),
+    );
+    await _advance(tester);
     await _advance(tester);
 
     expect(listings.passes['uid-1'], contains('listing-2'));
@@ -450,7 +461,11 @@ void main() {
     await tester.pumpWidget(_appWith(fake, listings: listings));
     await _advance(tester);
 
-    await tester.tap(find.byKey(const Key('discover_pass')));
+    final passCard = find.byKey(const Key('listing-2'));
+    await tester.drag(
+      passCard,
+      Offset(-tester.getSize(passCard).width * 0.8, 0),
+    );
     await _advance(tester);
     await _drainSnackbars(tester);
 
@@ -495,12 +510,12 @@ void main() {
     await tester.pumpWidget(_appWith(fake, listings: listings));
     await _advance(tester);
 
-    expect(find.textContaining('FITS 3'), findsOneWidget);
+    expect(find.text('Fits 3 people'), findsOneWidget);
 
     await tester.tap(find.text('Lahug Studio'));
     await _advance(tester);
 
-    expect(find.text('Fits 3 people'), findsOneWidget);
+    expect(find.textContaining('Fits 3 people'), findsWidgets);
     await _drainSnackbars(tester);
   });
 
@@ -517,7 +532,7 @@ void main() {
 
     await tester.tap(find.text('My Listings'));
     await _advance(tester);
-    await tester.tap(find.byIcon(Icons.add_circle));
+    await tester.tap(find.byKey(const Key('open_listing_editor')));
     await _advance(tester);
 
     await tester.enterText(
@@ -572,13 +587,13 @@ void main() {
 
     await tester.tap(find.text('My Listings'));
     await _advance(tester);
-    await tester.tap(find.text('Review Queue'));
-    await _advance(tester);
 
+    await tester.ensureVisible(find.text('Approve'));
+    await tester.pump();
     expect(find.text('Maria Santos'), findsOneWidget);
     await tester.tap(find.text('Approve'));
     await _advance(tester);
-    expect(find.text('No interest yet'), findsOneWidget);
+    expect(find.textContaining('No interest yet'), findsOneWidget);
 
     final match = matches.matches['listing-1_uid-2'];
     expect(match, isNotNull);
@@ -588,9 +603,7 @@ void main() {
     expect(match?.listingTitle, 'Lahug Studio');
     expect(listings.likes['listing-1']?['uid-2']?.status, LikeStatus.approved);
 
-    // Back to the tab shell, then open Matches.
-    await tester.pageBack();
-    await _advance(tester);
+    // Switch to the Matches tab to see the new chat.
     await tester.tap(find.text('Matches'));
     await _advance(tester);
     expect(find.text('Lahug Studio'), findsOneWidget);
@@ -624,14 +637,14 @@ void main() {
 
     await tester.tap(find.text('My Listings'));
     await _advance(tester);
-    await tester.tap(find.text('Review Queue'));
-    await _advance(tester);
 
+    await tester.ensureVisible(find.byKey(const Key('reject_interest_uid-2')));
+    await tester.pump();
     expect(find.text('Maria Santos'), findsOneWidget);
     await tester.tap(find.byKey(const Key('reject_interest_uid-2')));
     await _advance(tester);
 
-    expect(find.text('No interest yet'), findsOneWidget);
+    expect(find.textContaining('No interest yet'), findsOneWidget);
     expect(
       listings.likes['listing-1']?['uid-2']?.status,
       LikeStatus.rejected,
@@ -1052,13 +1065,13 @@ void main() {
     await tester.tap(find.text('Lahug Studio'));
     await _advance(tester);
 
-    expect(find.text('Listing details'), findsOneWidget);
+    expect(find.text('Swipeinn host'), findsOneWidget);
     expect(find.text('About this place'), findsOneWidget);
-    expect(find.textContaining('₱6500 / month'), findsOneWidget);
+    expect(find.textContaining('₱6,500 / month'), findsWidgets);
     expect(find.byKey(const Key('listing_interest')), findsOneWidget);
     expect(find.byKey(const Key('listing_edit')), findsNothing);
 
-    await tester.pageBack();
+    await tester.tap(find.byKey(const Key('listing_sheet_close')));
     await _advance(tester);
     await _drainSnackbars(tester);
   });
@@ -1077,6 +1090,8 @@ void main() {
 
     await tester.tap(find.text('Lahug Studio'));
     await _advance(tester);
+    await tester.ensureVisible(find.byKey(const Key('listing_interest')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('listing_interest')));
     await tester.pumpAndSettle();
 
@@ -1131,7 +1146,7 @@ void main() {
     expect(saved?.title, 'Lahug Studio Deluxe');
     expect(saved?.monthlyRent, 7200);
     expect(find.text('Lahug Studio Deluxe'), findsOneWidget);
-    expect(find.textContaining('₱7200 / month'), findsOneWidget);
+    expect(find.textContaining('₱7,200 / month'), findsOneWidget);
 
     await _drainSnackbars(tester);
   });
